@@ -1,0 +1,1003 @@
+[gd_scene format=3 uid="uid://dloj8n22fvqkb"]
+
+[ext_resource type="FontFile" uid="uid://davf74sgq7ws1" path="res://Font/Latest-Regular.ttf" id="12_cxlha"]
+[ext_resource type="Texture2D" uid="uid://dxdpimiqlktpo" path="res://game/Button.png" id="13_p0jcy"]
+
+[sub_resource type="Animation" id="Animation_ax0lu"]
+resource_name = "Bossio"
+length = 2.0
+tracks/0/type = "value"
+tracks/0/imported = false
+tracks/0/enabled = true
+tracks/0/path = NodePath("Boss/AspectRatioContainer/Character container/IK targets/Left hand:position")
+tracks/0/interp = 1
+tracks/0/loop_wrap = true
+tracks/0/keys = {
+"times": PackedFloat32Array(0, 1, 2),
+"transitions": PackedFloat32Array(1, 1, 1),
+"update": 0,
+"values": [Vector2(-106.778076, 475.81982), Vector2(64.21486, 297.8947), Vector2(-106.778076, 475.81982)]
+}
+tracks/1/type = "value"
+tracks/1/imported = false
+tracks/1/enabled = true
+tracks/1/path = NodePath("Boss/AspectRatioContainer/Character container/IK targets/Left hand:rotation")
+tracks/1/interp = 1
+tracks/1/loop_wrap = true
+tracks/1/keys = {
+"times": PackedFloat32Array(0, 1, 2),
+"transitions": PackedFloat32Array(1, 1, 1),
+"update": 0,
+"values": [0.0, 0.0, 0.0]
+}
+tracks/2/type = "value"
+tracks/2/imported = false
+tracks/2/enabled = true
+tracks/2/path = NodePath("Boss/AspectRatioContainer/Character container/IK targets/Right hand:position")
+tracks/2/interp = 1
+tracks/2/loop_wrap = true
+tracks/2/keys = {
+"times": PackedFloat32Array(0, 1, 2),
+"transitions": PackedFloat32Array(1, 1, 1),
+"update": 0,
+"values": [Vector2(75.76836, 386.85727), Vector2(-21.281693, 274.7875), Vector2(75.76836, 386.85727)]
+}
+tracks/3/type = "value"
+tracks/3/imported = false
+tracks/3/enabled = true
+tracks/3/path = NodePath("Boss/AspectRatioContainer/Character container/IK targets/Right hand:rotation")
+tracks/3/interp = 1
+tracks/3/loop_wrap = true
+tracks/3/keys = {
+"times": PackedFloat32Array(0, 1, 2),
+"transitions": PackedFloat32Array(1, 1, 1),
+"update": 0,
+"values": [0.0, 0.0, 0.0]
+}
+
+[sub_resource type="Animation" id="Animation_s4k54"]
+resource_name = "Dealing"
+length = 0.75
+loop_mode = 1
+
+[sub_resource type="Animation" id="Animation_cxlha"]
+resource_name = "Jojo"
+
+[sub_resource type="Animation" id="Animation_preu1"]
+resource_name = "Moving"
+length = 3.0000000000000004
+
+[sub_resource type="Animation" id="Animation_dl26i"]
+resource_name = "Pose"
+length = 2.0
+
+[sub_resource type="Animation" id="Animation_8hgmj"]
+length = 0.43333334
+tracks/0/type = "value"
+tracks/0/imported = false
+tracks/0/enabled = true
+tracks/0/path = NodePath("Boss/AspectRatioContainer/Character container/IK targets/Left hand:position")
+tracks/0/interp = 1
+tracks/0/loop_wrap = true
+tracks/0/keys = {
+"times": PackedFloat32Array(0),
+"transitions": PackedFloat32Array(1),
+"update": 0,
+"values": [Vector2(-106.778076, 475.81982)]
+}
+tracks/1/type = "value"
+tracks/1/imported = false
+tracks/1/enabled = true
+tracks/1/path = NodePath("Boss/AspectRatioContainer/Character container/IK targets/Left hand:rotation")
+tracks/1/interp = 1
+tracks/1/loop_wrap = true
+tracks/1/keys = {
+"times": PackedFloat32Array(0),
+"transitions": PackedFloat32Array(1),
+"update": 0,
+"values": [0.0]
+}
+tracks/2/type = "value"
+tracks/2/imported = false
+tracks/2/enabled = true
+tracks/2/path = NodePath("Boss/AspectRatioContainer/Character container/IK targets/Right hand:position")
+tracks/2/interp = 1
+tracks/2/loop_wrap = true
+tracks/2/keys = {
+"times": PackedFloat32Array(0),
+"transitions": PackedFloat32Array(1),
+"update": 0,
+"values": [Vector2(75.76836, 386.85727)]
+}
+tracks/3/type = "value"
+tracks/3/imported = false
+tracks/3/enabled = true
+tracks/3/path = NodePath("Boss/AspectRatioContainer/Character container/IK targets/Right hand:rotation")
+tracks/3/interp = 1
+tracks/3/loop_wrap = true
+tracks/3/keys = {
+"times": PackedFloat32Array(0),
+"transitions": PackedFloat32Array(1),
+"update": 0,
+"values": [0.0]
+}
+
+[sub_resource type="Animation" id="Animation_k31mc"]
+resource_name = "Test"
+length = 2.0
+
+[sub_resource type="Animation" id="Animation_c3a64"]
+resource_name = "Test2"
+
+[sub_resource type="Animation" id="Animation_s282m"]
+resource_name = "Testovich"
+length = 2.0
+
+[sub_resource type="Animation" id="Animation_5vldx"]
+resource_name = "head shake"
+length = 3.1666667
+loop_mode = 1
+
+[sub_resource type="Animation" id="Animation_p0jcy"]
+resource_name = "new_animation"
+
+[sub_resource type="AnimationLibrary" id="AnimationLibrary_preu1"]
+_data = {
+&"Bossio": SubResource("Animation_ax0lu"),
+&"Dealing": SubResource("Animation_s4k54"),
+&"Jojo": SubResource("Animation_cxlha"),
+&"Moving": SubResource("Animation_preu1"),
+&"Pose": SubResource("Animation_dl26i"),
+&"RESET": SubResource("Animation_8hgmj"),
+&"Test": SubResource("Animation_k31mc"),
+&"Test2": SubResource("Animation_c3a64"),
+&"Testovich": SubResource("Animation_s282m"),
+&"head shake": SubResource("Animation_5vldx"),
+&"new_animation": SubResource("Animation_p0jcy")
+}
+
+[sub_resource type="StyleBoxTexture" id="StyleBoxTexture_yf5fn"]
+
+[sub_resource type="StyleBoxTexture" id="StyleBoxTexture_obg6q"]
+
+[sub_resource type="SkeletonModification2DCCDIK" id="SkeletonModification2DCCDIK_iet82"]
+target_nodepath = NodePath("../../IK targets/Right hand")
+tip_nodepath = NodePath("Torso chain/Center bone/Right sholder/Right elbow/Right hand")
+ccdik_data_chain_length = 2
+joint_data/0/bone_index = 3
+joint_data/0/bone2d_node = NodePath("Torso chain/Center bone/Right sholder")
+joint_data/0/rotate_from_joint = false
+joint_data/0/enable_constraint = true
+joint_data/0/constraint_angle_min = -114.12793
+joint_data/0/constraint_angle_max = -31.999989
+joint_data/0/constraint_angle_invert = true
+joint_data/0/constraint_in_localspace = true
+joint_data/0/editor_draw_gizmo = true
+joint_data/1/bone_index = 4
+joint_data/1/bone2d_node = NodePath("Torso chain/Center bone/Right sholder/Right elbow")
+joint_data/1/rotate_from_joint = false
+joint_data/1/enable_constraint = true
+joint_data/1/constraint_angle_min = 2.7889988
+joint_data/1/constraint_angle_max = 214.67888
+joint_data/1/constraint_angle_invert = false
+joint_data/1/constraint_in_localspace = true
+joint_data/1/editor_draw_gizmo = true
+
+[sub_resource type="SkeletonModification2DCCDIK" id="SkeletonModification2DCCDIK_an4qd"]
+target_nodepath = NodePath("../../IK targets/Left hand")
+tip_nodepath = NodePath("Torso chain/Center bone/Left sholder/Left elbow/Left hand")
+ccdik_data_chain_length = 2
+joint_data/0/bone_index = 6
+joint_data/0/bone2d_node = NodePath("Torso chain/Center bone/Left sholder")
+joint_data/0/rotate_from_joint = false
+joint_data/0/enable_constraint = true
+joint_data/0/constraint_angle_min = -294.54587
+joint_data/0/constraint_angle_max = 219.7399
+joint_data/0/constraint_angle_invert = true
+joint_data/0/constraint_in_localspace = true
+joint_data/0/editor_draw_gizmo = true
+joint_data/1/bone_index = 7
+joint_data/1/bone2d_node = NodePath("Torso chain/Center bone/Left sholder/Left elbow")
+joint_data/1/rotate_from_joint = false
+joint_data/1/enable_constraint = true
+joint_data/1/constraint_angle_min = -146.753
+joint_data/1/constraint_angle_max = -32.727
+joint_data/1/constraint_angle_invert = false
+joint_data/1/constraint_in_localspace = true
+joint_data/1/editor_draw_gizmo = true
+
+[sub_resource type="SkeletonModification2DCCDIK" id="SkeletonModification2DCCDIK_h2w3q"]
+target_nodepath = NodePath("../../IK targets/Head")
+tip_nodepath = NodePath("Torso chain/Center bone/Head")
+
+[sub_resource type="SkeletonModificationStack2D" id="SkeletonModificationStack2D_dgmvt"]
+enabled = true
+modification_count = 4
+modifications/0 = SubResource("SkeletonModification2DCCDIK_iet82")
+modifications/2 = SubResource("SkeletonModification2DCCDIK_an4qd")
+modifications/3 = SubResource("SkeletonModification2DCCDIK_h2w3q")
+
+[sub_resource type="StyleBoxTexture" id="StyleBoxTexture_dl26i"]
+texture = ExtResource("13_p0jcy")
+
+[sub_resource type="StyleBoxTexture" id="StyleBoxTexture_k31mc"]
+texture = ExtResource("13_p0jcy")
+
+[sub_resource type="StyleBoxTexture" id="StyleBoxTexture_s4k54"]
+texture = ExtResource("13_p0jcy")
+
+[sub_resource type="StyleBoxTexture" id="StyleBoxTexture_s282m"]
+texture = ExtResource("13_p0jcy")
+
+[sub_resource type="StyleBoxTexture" id="StyleBoxTexture_ndmrp"]
+texture = ExtResource("13_p0jcy")
+
+[sub_resource type="StyleBoxTexture" id="StyleBoxTexture_wwtm0"]
+content_margin_top = 20.0
+texture = ExtResource("13_p0jcy")
+
+[sub_resource type="StyleBoxTexture" id="StyleBoxTexture_orxcs"]
+content_margin_top = 20.0
+texture = ExtResource("13_p0jcy")
+
+[sub_resource type="StyleBoxTexture" id="StyleBoxTexture_dcgk3"]
+content_margin_top = 20.0
+texture = ExtResource("13_p0jcy")
+
+[sub_resource type="StyleBoxTexture" id="StyleBoxTexture_c3a64"]
+content_margin_top = 20.0
+texture = ExtResource("13_p0jcy")
+
+[sub_resource type="StyleBoxTexture" id="StyleBoxTexture_0svij"]
+content_margin_top = 20.0
+texture = ExtResource("13_p0jcy")
+
+[sub_resource type="StyleBoxTexture" id="StyleBoxTexture_preu1"]
+content_margin_top = 20.0
+texture = ExtResource("13_p0jcy")
+
+[node name="Animation" type="CanvasLayer" unique_id=1961772254]
+scale = Vector2(0.6657945, 0.6657945)
+transform = Transform2D(0.6657945, 0, 0, 0.6657945, 0, 0)
+
+[node name="AnimationPlayer" type="AnimationPlayer" parent="." unique_id=1127499889]
+libraries/ = SubResource("AnimationLibrary_preu1")
+
+[node name="Boss" type="Control" parent="." unique_id=1371536151]
+layout_mode = 3
+anchors_preset = 15
+anchor_right = 1.0
+anchor_bottom = 1.0
+grow_horizontal = 2
+grow_vertical = 2
+
+[node name="background" type="Panel" parent="Boss" unique_id=779636864]
+layout_mode = 1
+anchors_preset = 15
+anchor_right = 1.0
+anchor_bottom = 1.0
+offset_left = -136.6788
+offset_top = 848.61017
+offset_right = -136.67883
+offset_bottom = 848.6101
+grow_horizontal = 2
+grow_vertical = 2
+scale = Vector2(1.502, 1.502)
+theme_override_styles/panel = SubResource("StyleBoxTexture_yf5fn")
+
+[node name="Panel2" type="Panel" parent="Boss/background" unique_id=136534400]
+layout_mode = 1
+anchors_preset = 7
+anchor_left = 0.5
+anchor_top = 1.0
+anchor_right = 0.5
+anchor_bottom = 1.0
+offset_left = -1194.0
+offset_top = -469.0119
+offset_right = 1188.9438
+grow_horizontal = 2
+grow_vertical = 0
+theme_override_styles/panel = SubResource("StyleBoxTexture_obg6q")
+
+[node name="AspectRatioContainer" type="AspectRatioContainer" parent="Boss" unique_id=743144148]
+layout_mode = 1
+anchors_preset = 7
+anchor_left = 0.5
+anchor_top = 1.0
+anchor_right = 0.5
+anchor_bottom = 1.0
+offset_left = -15.019775
+offset_top = -926.94324
+offset_right = 15.019775
+offset_bottom = -917.70044
+grow_horizontal = 2
+grow_vertical = 0
+scale = Vector2(1.3, 1.3)
+
+[node name="Character container" type="Node2D" parent="Boss/AspectRatioContainer" unique_id=1289081113]
+position = Vector2(478.6261, 333.51312)
+scale = Vector2(1.1, 1.1)
+
+[node name="Body" type="Node2D" parent="Boss/AspectRatioContainer/Character container" unique_id=1634372605]
+position = Vector2(0, 2.002617)
+
+[node name="Bones" type="Node2D" parent="Boss/AspectRatioContainer/Character container" unique_id=1642561326]
+position = Vector2(-657.91016, -194.61919)
+
+[node name="Skeleton2D" type="Skeleton2D" parent="Boss/AspectRatioContainer/Character container/Bones" unique_id=623334700]
+position = Vector2(-0.3080907, -89.578705)
+modification_stack = SubResource("SkeletonModificationStack2D_dgmvt")
+
+[node name="Body" type="Sprite2D" parent="Boss/AspectRatioContainer/Character container/Bones/Skeleton2D" unique_id=705557460]
+position = Vector2(654.24054, 394.59314)
+
+[node name="Hoodpart" type="Sprite2D" parent="Boss/AspectRatioContainer/Character container/Bones/Skeleton2D/Body" unique_id=842199490]
+position = Vector2(-0.45461273, -106.0143)
+scale = Vector2(1.0659924, 1.0513399)
+
+[node name="Hood" type="Sprite2D" parent="Boss/AspectRatioContainer/Character container/Bones/Skeleton2D/Body" unique_id=1231104618]
+position = Vector2(3.7821412, -232.00021)
+rotation = 0.0017453294
+scale = Vector2(0.9998866, 0.9998829)
+
+[node name="Mask" type="Sprite2D" parent="Boss/AspectRatioContainer/Character container/Bones/Skeleton2D" unique_id=1741881105]
+position = Vector2(780.66064, 68.395905)
+rotation = 0.0017453292
+scale = Vector2(0.9998859, 0.9998823)
+
+[node name="LeftArm" type="Sprite2D" parent="Boss/AspectRatioContainer/Character container/Bones/Skeleton2D" unique_id=2093670964]
+position = Vector2(566.777, 347.9587)
+rotation = -0.43127412
+scale = Vector2(1.0001287, 1.0001287)
+
+[node name="LeftElbow" type="Sprite2D" parent="Boss/AspectRatioContainer/Character container/Bones/Skeleton2D" unique_id=805643394]
+position = Vector2(547.2667, 526.3308)
+rotation = 0.25591433
+scale = Vector2(1.0000072, 1.0000072)
+
+[node name="LeftHand" type="Sprite2D" parent="Boss/AspectRatioContainer/Character container/Bones/Skeleton2D" unique_id=416554908]
+position = Vector2(569.92957, 610.0905)
+rotation = -0.012866374
+scale = Vector2(1.0000072, 1.0000072)
+
+[node name="RightArm" type="Sprite2D" parent="Boss/AspectRatioContainer/Character container/Bones/Skeleton2D" unique_id=973897197]
+position = Vector2(971.95013, 357.2199)
+rotation = 0.7023256
+scale = Vector2(1.0002795, 1.0002795)
+
+[node name="RightElbow" type="Sprite2D" parent="Boss/AspectRatioContainer/Character container/Bones/Skeleton2D" unique_id=521012188]
+position = Vector2(923.93585, 515.9421)
+rotation = 0.5380728
+scale = Vector2(1.0002546, 1.0002546)
+
+[node name="RightHand" type="Sprite2D" parent="Boss/AspectRatioContainer/Character container/Bones/Skeleton2D" unique_id=589940119]
+position = Vector2(845.0172, 570.31714)
+rotation = 0.6794444
+scale = Vector2(1.0002544, 1.0002544)
+
+[node name="Face1" type="Sprite2D" parent="Boss/AspectRatioContainer/Character container/Bones/Skeleton2D" unique_id=934047260]
+visible = false
+position = Vector2(-233.61266, 97.92384)
+scale = Vector2(0.59171605, 0.59171605)
+
+[node name="Face2" type="Sprite2D" parent="Boss/AspectRatioContainer/Character container/Bones/Skeleton2D" unique_id=1644578379]
+visible = false
+position = Vector2(-98.292114, 99.49266)
+scale = Vector2(0.59171605, 0.59171605)
+
+[node name="Torso chain" type="Bone2D" parent="Boss/AspectRatioContainer/Character container/Bones/Skeleton2D" unique_id=37421451]
+position = Vector2(660.8646, 519.6799)
+rest = Transform2D(1, 0, 0, 1, 660.8646, 519.6799)
+
+[node name="RemoteTransform2D" type="RemoteTransform2D" parent="Boss/AspectRatioContainer/Character container/Bones/Skeleton2D/Torso chain" unique_id=1500521138]
+position = Vector2(-6.6240506, -125.08675)
+remote_path = NodePath("../../Body")
+
+[node name="Center bone" type="Bone2D" parent="Boss/AspectRatioContainer/Character container/Bones/Skeleton2D/Torso chain" unique_id=92631402]
+position = Vector2(124.69071, -240.67868)
+rest = Transform2D(1, 0, 0, 1, -1.5020535, -117.15333)
+
+[node name="Head" type="Bone2D" parent="Boss/AspectRatioContainer/Character container/Bones/Skeleton2D/Torso chain/Center bone" unique_id=267419468]
+position = Vector2(-4.582863, -266.8105)
+rotation = 0.0017453294
+scale = Vector2(0.9998859, 0.9998823)
+rest = Transform2D(0.99988526, 0.0017451309, -0.0017451246, 0.9998816, -4.582863, -266.8105)
+
+[node name="MaskRemote2D" type="RemoteTransform2D" parent="Boss/AspectRatioContainer/Character container/Bones/Skeleton2D/Torso chain/Center bone/Head" unique_id=697159376]
+position = Vector2(-0.21376824, 56.212265)
+remote_path = NodePath("../../../../Mask")
+
+[node name="Right sholder" type="Bone2D" parent="Boss/AspectRatioContainer/Character container/Bones/Skeleton2D/Torso chain/Center bone" unique_id=663057687]
+position = Vector2(199.23682, -20.468811)
+rotation = 2.934935
+scale = Vector2(1.0002795, 1.0002795)
+rest = Transform2D(0.3420989, 0.93968314, -0.93968314, 0.3420989, 120.1958, 38.20392)
+metadata/_local_pose_override_enabled_ = true
+
+[node name="RemoteTransform2D" type="RemoteTransform2D" parent="Boss/AspectRatioContainer/Character container/Bones/Skeleton2D/Torso chain/Center bone/Right sholder" unique_id=1603398410]
+position = Vector2(-11.307876, -98.84709)
+rotation = -2.6825712
+remote_path = NodePath("../../../../RightArm")
+
+[node name="Right elbow" type="Bone2D" parent="Boss/AspectRatioContainer/Character container/Bones/Skeleton2D/Torso chain/Center bone/Right sholder" unique_id=2084258280]
+position = Vector2(-17.997192, -224.16565)
+rotation = 0.7586244
+scale = Vector2(0.9999786, 0.9999786)
+rest = Transform2D(0.001728333, 0.9999766, -0.9999766, 0.001728333, 170.8208, -19.421509)
+metadata/_local_pose_override_enabled_ = true
+
+[node name="RemoteTransform2D" type="RemoteTransform2D" parent="Boss/AspectRatioContainer/Character container/Bones/Skeleton2D/Torso chain/Center bone/Right sholder/Right elbow" unique_id=419611268]
+position = Vector2(13.073263, -40.9355)
+rotation = -2.8955011
+remote_path = NodePath("../../../../../RightElbow")
+
+[node name="Right hand" type="Bone2D" parent="Boss/AspectRatioContainer/Character container/Bones/Skeleton2D/Torso chain/Center bone/Right sholder/Right elbow" unique_id=1974963249]
+position = Vector2(112.39576, -138.95345)
+scale = Vector2(0.99999994, 0.99999994)
+rest = Transform2D(0.99999994, 0, 0, 0.99999994, 120.05866, 24.40079)
+
+[node name="RemoteTransform2D" type="RemoteTransform2D" parent="Boss/AspectRatioContainer/Character container/Bones/Skeleton2D/Torso chain/Center bone/Right sholder/Right elbow/Right hand" unique_id=1666714064]
+position = Vector2(-39.411175, 23.24664)
+rotation = -2.7541296
+remote_path = NodePath("../../../../../../RightHand")
+
+[node name="Left sholder" type="Bone2D" parent="Boss/AspectRatioContainer/Character container/Bones/Skeleton2D/Torso chain/Center bone" unique_id=736497901]
+position = Vector2(-184.13184, -24.670074)
+rotation = -0.953769
+scale = Vector2(1.0001302, 1.0001302)
+rest = Transform2D(0.653899, -0.75659114, 0.75659114, 0.653899, -121.27405, 42.82538)
+metadata/_local_pose_override_enabled_ = true
+
+[node name="RemoteTransform2D" type="RemoteTransform2D" parent="Boss/AspectRatioContainer/Character container/Bones/Skeleton2D/Torso chain/Center bone/Left sholder" unique_id=598904885]
+position = Vector2(-99.5004, 7.975895)
+rotation = 0.705113
+remote_path = NodePath("../../../../LeftArm")
+
+[node name="Left elbow" type="Bone2D" parent="Boss/AspectRatioContainer/Character container/Bones/Skeleton2D/Torso chain/Center bone/Left sholder" unique_id=115530530]
+position = Vector2(-220.24133, 35.764282)
+rotation = -1.6939881
+scale = Vector2(0.9998781, 0.9998781)
+rest = Transform2D(0.026963247, -0.99949455, 0.99949455, 0.026963247, -192.90793, 56.62268)
+metadata/_local_pose_override_enabled_ = true
+
+[node name="RemoteTransform2D" type="RemoteTransform2D" parent="Boss/AspectRatioContainer/Character container/Bones/Skeleton2D/Torso chain/Center bone/Left sholder/Left elbow" unique_id=637079106]
+position = Vector2(-57.432713, -1.7455921)
+rotation = 1.9634954
+remote_path = NodePath("../../../../../LeftElbow")
+
+[node name="Left hand" type="Bone2D" parent="Boss/AspectRatioContainer/Character container/Bones/Skeleton2D/Torso chain/Center bone/Left sholder/Left elbow" unique_id=2026535067]
+position = Vector2(-260.2536, -2.892418)
+rest = Transform2D(1, 0, 0, 1, -148.69464, 42.05497)
+
+[node name="RemoteTransform2D" type="RemoteTransform2D" parent="Boss/AspectRatioContainer/Character container/Bones/Skeleton2D/Torso chain/Center bone/Left sholder/Left elbow/Left hand" unique_id=1256775920]
+position = Vector2(116.75386, 12.176528)
+rotation = 1.6947147
+remote_path = NodePath("../../../../../../LeftHand")
+
+[node name="IK targets" type="Node2D" parent="Boss/AspectRatioContainer/Character container" unique_id=1812097861]
+position = Vector2(21.027512, -10.013084)
+
+[node name="Left hand" type="Node2D" parent="Boss/AspectRatioContainer/Character container/IK targets" unique_id=1303864603]
+position = Vector2(-106.778076, 475.81982)
+
+[node name="Head" type="Node2D" parent="Boss/AspectRatioContainer/Character container/IK targets" unique_id=650539519]
+position = Vector2(-46.99626, -101.815735)
+
+[node name="Right hand" type="Node2D" parent="Boss/AspectRatioContainer/Character container/IK targets" unique_id=1723500874]
+position = Vector2(75.76836, 386.85727)
+
+[node name="BossBalance" type="Label" parent="Boss" unique_id=1463045107]
+layout_mode = 1
+anchors_preset = 5
+anchor_left = 0.5
+anchor_right = 0.5
+offset_left = -357.3977
+offset_top = 1.501965
+offset_right = 151.76855
+offset_bottom = 88.61593
+grow_horizontal = 2
+theme_override_colors/font_shadow_color = Color(0, 0, 0, 1)
+theme_override_fonts/font = ExtResource("12_cxlha")
+theme_override_font_sizes/font_size = 50
+text = "Boss balance:"
+
+[node name="ButtonUI" type="CanvasLayer" parent="." unique_id=1508827936]
+
+[node name="Dealer" type="Control" parent="ButtonUI" unique_id=1585674849]
+layout_mode = 3
+anchors_preset = 15
+anchor_right = 1.0
+anchor_bottom = 1.0
+offset_left = 558.0
+offset_top = 412.0
+offset_right = 558.0
+offset_bottom = 412.0
+grow_horizontal = 2
+grow_vertical = 2
+size_flags_horizontal = 3
+size_flags_vertical = 3
+
+[node name="TextureRect" type="TextureRect" parent="ButtonUI/Dealer" unique_id=2110359658]
+layout_mode = 0
+offset_left = -4.0
+offset_right = 36.0
+offset_bottom = 40.0
+mouse_filter = 0
+
+[node name="DealerTotal" type="Label" parent="ButtonUI/Dealer" unique_id=364467828]
+layout_mode = 1
+anchors_preset = 7
+anchor_left = 0.5
+anchor_top = 1.0
+anchor_right = 0.5
+anchor_bottom = 1.0
+offset_left = -883.0
+offset_top = -186.0
+offset_right = -695.0
+offset_bottom = -95.41162
+grow_horizontal = 2
+grow_vertical = 0
+theme_override_colors/font_shadow_color = Color(0, 0, 0, 1)
+theme_override_fonts/font = ExtResource("12_cxlha")
+theme_override_font_sizes/font_size = 50
+text = "Dealer"
+
+[node name="PlayerTotal" type="Label" parent="ButtonUI/Dealer" unique_id=640657412]
+layout_mode = 1
+anchors_preset = 7
+anchor_left = 0.5
+anchor_top = 1.0
+anchor_right = 0.5
+anchor_bottom = 1.0
+offset_left = -883.0
+offset_top = -94.0
+offset_right = -695.0
+offset_bottom = -3.411621
+grow_horizontal = 2
+grow_vertical = 0
+theme_override_colors/font_shadow_color = Color(0, 0, 0, 1)
+theme_override_fonts/font = ExtResource("12_cxlha")
+theme_override_font_sizes/font_size = 50
+text = "Player"
+
+[node name="TableMinMax" type="Label" parent="ButtonUI/Dealer" unique_id=1547850906]
+layout_mode = 1
+anchors_preset = 5
+anchor_left = 0.5
+anchor_right = 0.5
+offset_left = 360.5
+offset_top = 6.0
+offset_right = 548.5
+offset_bottom = 96.58838
+grow_horizontal = 2
+theme_override_colors/font_shadow_color = Color(0, 0, 0, 1)
+theme_override_fonts/font = ExtResource("12_cxlha")
+theme_override_font_sizes/font_size = 50
+text = "Table max "
+
+[node name="start" type="Button" parent="ButtonUI/Dealer" unique_id=1007297804]
+layout_mode = 1
+anchors_preset = 1
+anchor_left = 1.0
+anchor_right = 1.0
+offset_left = -321.0
+offset_bottom = 157.0
+grow_horizontal = 0
+size_flags_vertical = 3
+theme_override_fonts/font = ExtResource("12_cxlha")
+theme_override_font_sizes/font_size = 75
+theme_override_styles/normal = SubResource("StyleBoxTexture_dl26i")
+theme_override_styles/pressed = SubResource("StyleBoxTexture_k31mc")
+theme_override_styles/hover = SubResource("StyleBoxTexture_s4k54")
+theme_override_styles/disabled = SubResource("StyleBoxTexture_s282m")
+theme_override_styles/focus = SubResource("StyleBoxTexture_ndmrp")
+text = "Start game
+"
+
+[node name="VBoxContainer3" type="VBoxContainer" parent="ButtonUI/Dealer" unique_id=1555507308]
+layout_mode = 1
+anchors_preset = 5
+anchor_left = 0.5
+anchor_right = 0.5
+offset_left = 221.5
+offset_top = 60.0
+offset_right = 838.0
+offset_bottom = 552.0
+grow_horizontal = 2
+theme_override_constants/separation = 0
+
+[node name="BalanceLabel" type="Label" parent="ButtonUI/Dealer/VBoxContainer3" unique_id=103177587]
+layout_mode = 2
+theme_override_colors/font_shadow_color = Color(0, 0, 0, 1)
+theme_override_colors/font_outline_color = Color(0, 0, 0, 1)
+theme_override_fonts/font = ExtResource("12_cxlha")
+theme_override_font_sizes/font_size = 60
+text = "Balance:
+"
+
+[node name="BetLabel" type="Label" parent="ButtonUI/Dealer/VBoxContainer3" unique_id=910053119]
+layout_mode = 2
+theme_override_colors/font_shadow_color = Color(0, 0, 0, 1)
+theme_override_colors/font_outline_color = Color(0, 0, 0, 1)
+theme_override_fonts/font = ExtResource("12_cxlha")
+theme_override_font_sizes/font_size = 60
+text = "Current Bet:
+"
+
+[node name="deckcounter" type="Label" parent="ButtonUI/Dealer/VBoxContainer3" unique_id=1545946198]
+layout_mode = 2
+theme_override_colors/font_shadow_color = Color(0, 0, 0, 1)
+theme_override_colors/font_outline_color = Color(0, 0, 0, 1)
+theme_override_fonts/font = ExtResource("12_cxlha")
+theme_override_font_sizes/font_size = 60
+text = "deck counter
+"
+
+[node name="cardcounter" type="Label" parent="ButtonUI/Dealer/VBoxContainer3" unique_id=1134602682]
+layout_mode = 2
+theme_override_colors/font_shadow_color = Color(0, 0, 0, 1)
+theme_override_colors/font_outline_color = Color(0, 0, 0, 1)
+theme_override_fonts/font = ExtResource("12_cxlha")
+theme_override_font_sizes/font_size = 60
+text = "card counter
+"
+
+[node name="VBoxContainer2" type="VBoxContainer" parent="ButtonUI/Dealer" unique_id=803211657]
+layout_mode = 1
+anchors_preset = 11
+anchor_left = 1.0
+anchor_right = 1.0
+anchor_bottom = 1.0
+offset_left = -321.0
+offset_top = 158.0
+grow_horizontal = 0
+grow_vertical = 2
+
+[node name="hit" type="Button" parent="ButtonUI/Dealer/VBoxContainer2" unique_id=1245670963]
+layout_mode = 2
+size_flags_vertical = 3
+theme_override_fonts/font = ExtResource("12_cxlha")
+theme_override_font_sizes/font_size = 75
+theme_override_styles/normal = SubResource("StyleBoxTexture_wwtm0")
+theme_override_styles/pressed = SubResource("StyleBoxTexture_orxcs")
+theme_override_styles/hover = SubResource("StyleBoxTexture_dcgk3")
+theme_override_styles/disabled = SubResource("StyleBoxTexture_c3a64")
+theme_override_styles/focus = SubResource("StyleBoxTexture_0svij")
+text = "Hit
+
+"
+
+[node name="stand" type="Button" parent="ButtonUI/Dealer/VBoxContainer2" unique_id=1347136396]
+layout_mode = 2
+size_flags_vertical = 3
+theme_override_fonts/font = ExtResource("12_cxlha")
+theme_override_font_sizes/font_size = 75
+theme_override_styles/normal = SubResource("StyleBoxTexture_wwtm0")
+theme_override_styles/pressed = SubResource("StyleBoxTexture_orxcs")
+theme_override_styles/hover = SubResource("StyleBoxTexture_dcgk3")
+theme_override_styles/disabled = SubResource("StyleBoxTexture_c3a64")
+theme_override_styles/focus = SubResource("StyleBoxTexture_0svij")
+text = "Stand
+
+
+"
+
+[node name="double" type="Button" parent="ButtonUI/Dealer/VBoxContainer2" unique_id=1234623760]
+layout_mode = 2
+size_flags_vertical = 3
+theme_override_fonts/font = ExtResource("12_cxlha")
+theme_override_font_sizes/font_size = 75
+theme_override_styles/normal = SubResource("StyleBoxTexture_wwtm0")
+theme_override_styles/pressed = SubResource("StyleBoxTexture_orxcs")
+theme_override_styles/hover = SubResource("StyleBoxTexture_dcgk3")
+theme_override_styles/disabled = SubResource("StyleBoxTexture_c3a64")
+theme_override_styles/focus = SubResource("StyleBoxTexture_0svij")
+text = "Double
+
+
+
+"
+
+[node name="split" type="Button" parent="ButtonUI/Dealer/VBoxContainer2" unique_id=250300488]
+layout_mode = 2
+size_flags_vertical = 3
+theme_override_fonts/font = ExtResource("12_cxlha")
+theme_override_font_sizes/font_size = 75
+theme_override_styles/normal = SubResource("StyleBoxTexture_wwtm0")
+theme_override_styles/pressed = SubResource("StyleBoxTexture_orxcs")
+theme_override_styles/hover = SubResource("StyleBoxTexture_dcgk3")
+theme_override_styles/disabled = SubResource("StyleBoxTexture_c3a64")
+theme_override_styles/focus = SubResource("StyleBoxTexture_0svij")
+text = "Split
+
+
+"
+
+[node name="swapcard" type="Button" parent="ButtonUI/Dealer/VBoxContainer2" unique_id=639935318]
+layout_mode = 2
+size_flags_vertical = 3
+theme_override_fonts/font = ExtResource("12_cxlha")
+theme_override_font_sizes/font_size = 75
+theme_override_styles/normal = SubResource("StyleBoxTexture_wwtm0")
+theme_override_styles/pressed = SubResource("StyleBoxTexture_orxcs")
+theme_override_styles/hover = SubResource("StyleBoxTexture_dcgk3")
+theme_override_styles/disabled = SubResource("StyleBoxTexture_c3a64")
+theme_override_styles/focus = SubResource("StyleBoxTexture_0svij")
+text = "swapcard"
+
+[node name="seecard" type="Button" parent="ButtonUI/Dealer/VBoxContainer2" unique_id=1980164930]
+layout_mode = 2
+size_flags_vertical = 3
+theme_override_fonts/font = ExtResource("12_cxlha")
+theme_override_font_sizes/font_size = 75
+theme_override_styles/normal = SubResource("StyleBoxTexture_wwtm0")
+theme_override_styles/pressed = SubResource("StyleBoxTexture_orxcs")
+theme_override_styles/hover = SubResource("StyleBoxTexture_dcgk3")
+theme_override_styles/disabled = SubResource("StyleBoxTexture_c3a64")
+theme_override_styles/focus = SubResource("StyleBoxTexture_0svij")
+text = "see card"
+
+[node name="fold" type="Button" parent="ButtonUI/Dealer/VBoxContainer2" unique_id=1265865514]
+layout_mode = 2
+size_flags_vertical = 3
+theme_override_fonts/font = ExtResource("12_cxlha")
+theme_override_font_sizes/font_size = 75
+theme_override_styles/normal = SubResource("StyleBoxTexture_wwtm0")
+theme_override_styles/pressed = SubResource("StyleBoxTexture_orxcs")
+theme_override_styles/hover = SubResource("StyleBoxTexture_dcgk3")
+theme_override_styles/disabled = SubResource("StyleBoxTexture_c3a64")
+theme_override_styles/focus = SubResource("StyleBoxTexture_0svij")
+text = "Fold
+
+
+"
+
+[node name="VBoxContainer" type="VBoxContainer" parent="ButtonUI/Dealer" unique_id=987228943]
+layout_mode = 1
+anchors_preset = 9
+anchor_bottom = 1.0
+offset_left = -4.0
+offset_right = 303.0
+grow_vertical = 2
+
+[node name="BetInput" type="LineEdit" parent="ButtonUI/Dealer/VBoxContainer" unique_id=1260491949]
+layout_mode = 2
+size_flags_horizontal = 3
+size_flags_vertical = 3
+theme_override_fonts/font = ExtResource("12_cxlha")
+theme_override_font_sizes/font_size = 75
+theme_override_styles/normal = SubResource("StyleBoxTexture_preu1")
+theme_override_styles/read_only = SubResource("StyleBoxTexture_preu1")
+theme_override_styles/focus = SubResource("StyleBoxTexture_preu1")
+placeholder_text = "manual bet"
+alignment = 1
+
+[node name="max bet" type="Button" parent="ButtonUI/Dealer/VBoxContainer" unique_id=529181032]
+layout_mode = 2
+size_flags_horizontal = 3
+size_flags_vertical = 3
+theme_override_fonts/font = ExtResource("12_cxlha")
+theme_override_font_sizes/font_size = 75
+theme_override_styles/normal = SubResource("StyleBoxTexture_preu1")
+theme_override_styles/pressed = SubResource("StyleBoxTexture_preu1")
+theme_override_styles/hover = SubResource("StyleBoxTexture_preu1")
+theme_override_styles/disabled = SubResource("StyleBoxTexture_preu1")
+theme_override_styles/focus = SubResource("StyleBoxTexture_preu1")
+text = "max bet
+"
+
+[node name="half bet" type="Button" parent="ButtonUI/Dealer/VBoxContainer" unique_id=477294269]
+layout_mode = 2
+size_flags_horizontal = 3
+size_flags_vertical = 3
+theme_override_fonts/font = ExtResource("12_cxlha")
+theme_override_font_sizes/font_size = 75
+theme_override_styles/normal = SubResource("StyleBoxTexture_preu1")
+theme_override_styles/pressed = SubResource("StyleBoxTexture_preu1")
+theme_override_styles/hover = SubResource("StyleBoxTexture_preu1")
+theme_override_styles/disabled = SubResource("StyleBoxTexture_preu1")
+theme_override_styles/focus = SubResource("StyleBoxTexture_preu1")
+text = "50% bet
+"
+
+[node name="min bet" type="Button" parent="ButtonUI/Dealer/VBoxContainer" unique_id=1098365216]
+layout_mode = 2
+size_flags_horizontal = 3
+size_flags_vertical = 3
+theme_override_fonts/font = ExtResource("12_cxlha")
+theme_override_font_sizes/font_size = 75
+theme_override_styles/normal = SubResource("StyleBoxTexture_preu1")
+theme_override_styles/pressed = SubResource("StyleBoxTexture_preu1")
+theme_override_styles/hover = SubResource("StyleBoxTexture_preu1")
+theme_override_styles/disabled = SubResource("StyleBoxTexture_preu1")
+theme_override_styles/focus = SubResource("StyleBoxTexture_preu1")
+text = "min bet
+"
+
+[node name="clear_bet" type="Button" parent="ButtonUI/Dealer/VBoxContainer" unique_id=2066244210]
+layout_mode = 2
+size_flags_horizontal = 3
+size_flags_vertical = 3
+theme_override_fonts/font = ExtResource("12_cxlha")
+theme_override_font_sizes/font_size = 75
+theme_override_styles/normal = SubResource("StyleBoxTexture_preu1")
+theme_override_styles/pressed = SubResource("StyleBoxTexture_preu1")
+theme_override_styles/hover = SubResource("StyleBoxTexture_preu1")
+theme_override_styles/disabled = SubResource("StyleBoxTexture_preu1")
+theme_override_styles/focus = SubResource("StyleBoxTexture_preu1")
+text = "clear bet
+"
+
+[node name="quit" type="Button" parent="ButtonUI/Dealer/VBoxContainer" unique_id=956639655]
+layout_mode = 2
+size_flags_horizontal = 3
+size_flags_vertical = 3
+theme_override_fonts/font = ExtResource("12_cxlha")
+theme_override_font_sizes/font_size = 75
+theme_override_styles/normal = SubResource("StyleBoxTexture_preu1")
+theme_override_styles/pressed = SubResource("StyleBoxTexture_preu1")
+theme_override_styles/hover = SubResource("StyleBoxTexture_preu1")
+theme_override_styles/disabled = SubResource("StyleBoxTexture_preu1")
+theme_override_styles/focus = SubResource("StyleBoxTexture_preu1")
+text = "quit
+
+
+"
+
+[node name="Normal dealer" type="Control" parent="ButtonUI/Dealer" unique_id=129301575]
+anchors_preset = 0
+offset_left = 850.0
+offset_top = 564.0
+offset_right = 850.0
+offset_bottom = 715.0
+
+[node name="DealerHand" type="HBoxContainer" parent="ButtonUI/Dealer/Normal dealer" unique_id=755518859]
+propagate_maximum_size = false
+layout_mode = 0
+offset_left = -327.0
+offset_top = -329.0
+offset_right = -327.0
+offset_bottom = -272.0
+grow_horizontal = 2
+grow_vertical = 2
+
+[node name="PlayerHands" type="HBoxContainer" parent="ButtonUI/Dealer/Normal dealer" unique_id=1499618080]
+layout_mode = 0
+offset_left = -16.0
+offset_right = 620.0
+offset_bottom = 151.0
+theme_override_constants/separation = 30
+
+[node name="PlayerHand" type="HBoxContainer" parent="ButtonUI/Dealer/Normal dealer/PlayerHands" unique_id=1003927615]
+propagate_maximum_size = false
+layout_mode = 2
+
+[node name="PlayerHand2" type="HBoxContainer" parent="ButtonUI/Dealer/Normal dealer/PlayerHands" unique_id=998333737]
+propagate_maximum_size = false
+layout_mode = 2
+
+[node name="PlayerHand3" type="HBoxContainer" parent="ButtonUI/Dealer/Normal dealer/PlayerHands" unique_id=1939435483]
+propagate_maximum_size = false
+layout_mode = 2
+
+[node name="PlayerHand4" type="HBoxContainer" parent="ButtonUI/Dealer/Normal dealer/PlayerHands" unique_id=1794944372]
+propagate_maximum_size = false
+layout_mode = 2
+
+[node name="HR dealer" type="Control" parent="ButtonUI/Dealer" unique_id=750650217]
+anchors_preset = 0
+offset_left = 626.0
+offset_top = 699.00006
+offset_right = 626.0
+offset_bottom = 774.00006
+
+[node name="HR_Dealerhand" type="HBoxContainer" parent="ButtonUI/Dealer/HR dealer" unique_id=2026453314]
+propagate_maximum_size = false
+layout_mode = 1
+anchors_preset = 7
+anchor_left = 0.5
+anchor_top = 1.0
+anchor_right = 0.5
+anchor_bottom = 1.0
+offset_left = -73.0
+offset_top = -521.00006
+offset_right = 22.333313
+offset_bottom = -427.00006
+grow_horizontal = 2
+grow_vertical = 0
+scale = Vector2(1.5, 1.5)
+
+[node name="HR_PlayerHands" type="HBoxContainer" parent="ButtonUI/Dealer/HR dealer" unique_id=416061509]
+propagate_maximum_size = false
+layout_mode = 1
+anchors_preset = 8
+anchor_left = 0.5
+anchor_top = 0.5
+anchor_right = 0.5
+anchor_bottom = 0.5
+offset_left = -36.0
+offset_top = -65.50006
+offset_right = 694.0
+offset_bottom = 62.49997
+grow_horizontal = 2
+grow_vertical = 2
+scale = Vector2(1.5, 1.5)
+theme_override_constants/separation = 30
+
+[node name="HR_PlayerHand" type="HBoxContainer" parent="ButtonUI/Dealer/HR dealer/HR_PlayerHands" unique_id=795113281]
+propagate_maximum_size = false
+layout_mode = 2
+
+[node name="HR_PlayerHand2" type="HBoxContainer" parent="ButtonUI/Dealer/HR dealer/HR_PlayerHands" unique_id=957234165]
+propagate_maximum_size = false
+layout_mode = 2
+
+[node name="HR_PlayerHand3" type="HBoxContainer" parent="ButtonUI/Dealer/HR dealer/HR_PlayerHands" unique_id=1998404571]
+propagate_maximum_size = false
+layout_mode = 2
+
+[node name="HR_PlayerHand4" type="HBoxContainer" parent="ButtonUI/Dealer/HR dealer/HR_PlayerHands" unique_id=755877120]
+propagate_maximum_size = false
+layout_mode = 2
+
+[node name="Boss dealer" type="Control" parent="ButtonUI/Dealer" unique_id=1186987875]
+anchors_preset = 0
+offset_left = 622.0
+offset_top = 699.00006
+offset_right = 622.0
+offset_bottom = 774.00006
+
+[node name="BS_Dealerhand" type="HBoxContainer" parent="ButtonUI/Dealer/Boss dealer" unique_id=1523108334]
+propagate_maximum_size = false
+layout_mode = 1
+anchors_preset = 7
+anchor_left = 0.5
+anchor_top = 1.0
+anchor_right = 0.5
+anchor_bottom = 1.0
+offset_left = -73.0
+offset_top = -521.00006
+offset_right = 22.333313
+offset_bottom = -427.00006
+grow_horizontal = 2
+grow_vertical = 0
+scale = Vector2(1.5, 1.5)
+
+[node name="BS_PlayerHands" type="HBoxContainer" parent="ButtonUI/Dealer/Boss dealer" unique_id=1898411207]
+propagate_maximum_size = false
+layout_mode = 1
+anchors_preset = 8
+anchor_left = 0.5
+anchor_top = 0.5
+anchor_right = 0.5
+anchor_bottom = 0.5
+offset_left = 5.0
+offset_top = 21.499939
+offset_right = 735.0
+offset_bottom = 149.49997
+grow_horizontal = 2
+grow_vertical = 2
+scale = Vector2(1.5, 1.5)
+theme_override_constants/separation = 30
+
+[node name="BS_PlayerHand" type="HBoxContainer" parent="ButtonUI/Dealer/Boss dealer/BS_PlayerHands" unique_id=626896355]
+propagate_maximum_size = false
+layout_mode = 2
+
+[node name="BS_PlayerHand2" type="HBoxContainer" parent="ButtonUI/Dealer/Boss dealer/BS_PlayerHands" unique_id=1224555496]
+propagate_maximum_size = false
+layout_mode = 2
+
+[node name="BS_PlayerHand3" type="HBoxContainer" parent="ButtonUI/Dealer/Boss dealer/BS_PlayerHands" unique_id=1263540896]
+propagate_maximum_size = false
+layout_mode = 2
+
+[node name="BS_PlayerHand4" type="HBoxContainer" parent="ButtonUI/Dealer/Boss dealer/BS_PlayerHands" unique_id=1666559854]
+propagate_maximum_size = false
+layout_mode = 2
+
+[connection signal="pressed" from="ButtonUI/Dealer/VBoxContainer2/swapcard" to="ButtonUI" method="_on_swapcard_pressed"]
+[connection signal="pressed" from="ButtonUI/Dealer/VBoxContainer2/seecard" to="ButtonUI" method="_on_seecard_pressed"]
+[connection signal="pressed" from="ButtonUI/Dealer/VBoxContainer/max bet" to="ButtonUI" method="_on_max_bet_pressed"]
+[connection signal="pressed" from="ButtonUI/Dealer/VBoxContainer/half bet" to="ButtonUI" method="_on_half_bet_pressed"]
+[connection signal="pressed" from="ButtonUI/Dealer/VBoxContainer/min bet" to="ButtonUI" method="_on_min_bet_pressed"]
