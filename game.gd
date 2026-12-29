@@ -1,11 +1,1493 @@
 extends Control
 
+# Explicit Exports for Inspector Assignment
+@export var start_button: Button
+@export var vbox2: Control
+@export var boss_balance_label: Label
+@export var boss_mask_texture: Texture2D
+@export var boss_face1_texture: Texture2D
+@export var boss_face2_texture: Texture2D
+@export var card_back: Texture2D = preload("res://Cards/back_dark.png")
+@export var anim_player: AnimationPlayer
+@export var deal_delay: float = 0.4
 
-# Called when the node enters the scene tree for the first time.
+# Table Mode & Tier Limits (Local)
+@export var mode_selection: int = 2 # 0 = Normal, 1 = High Roller, 2 = Boss
+@export var min_bet: int = 100
+@export var max_bet: int = 1000
+
+# Boss Balance & Face Thresholds (Local)
+@export var boss_starting_balance: int = 10000
+@export var boss_face1_threshold: int = 6666
+@export var boss_face2_threshold: int = 3333
+@export var always_show_boss_balance: bool = true
+
+# Local Economy & Consumables (replaces Global)
+@export var starting_balance: int = 10000
+@export var starting_reroll_charges: int = 3
+@export var starting_peek_charges: int = 3
+@export var show_card_counter: bool = true
+@export var show_deck_counter: bool = true
+@export var win_bonus_ratio: float = 0.0
+@export var loss_protection_ratio: float = 0.0
+@export var quit_scene_path: String = ""
+@export var testing_scene_path: String = ""
+
+const SUITS = ["clubs", "diamonds", "hearts", "spades"]
+const RANKS = ["2", "3", "4", "5", "6", "7", "8", "9", "10", "J", "Q", "K", "A"]
+const RESHUFFLE_THRESHOLD: int = 12
+
+var draw_pile: Array[Dictionary] = []
+var discard_pile: Array[Dictionary] = []
+
+# Multi-Hand Split Tracking
+var player_hands: Array = [[]]
+var player_bets: Array[int] = []
+var current_hand_index: int = 0
+var player_hand_node_list: Array[Control] = []
+
+var dealer_hand: Array[Dictionary] = []
+var dealer_hidden_card_rect: TextureRect = null
+
+var is_awaiting_card_select: bool = false
+var is_processing_turn: bool = false
+var running_count: int = 0
+
+# Local Consumables & Cooldowns
+var balance: int = 10000
+var reroll_charges: int = 3
+var peek_charges: int = 3
+var swap_cooldown: int = 0
+var peek_cooldown: int = 0
+
+# Active Round Mode Flags
+var is_boss_round: bool = false
+var is_high_roller_round: bool = false
+
+# Boss Economy & Mask States
+var boss_balance: int = 10000
+var boss_cumulative_won: int = 0
+var boss_face_stage: int = 0
+var boss_defeated: bool = false
+var _boss_initial_mask_node: Node = null
+
+# Cached Node References
+var player_hand_node: Control = null
+var dealer_hand_node: Control = null
+var balance_label_node: Label = null
+var bet_label_node: Label = null
+var player_total_label_node: Label = null
+var dealer_total_label_node: Label = null
+var boss_balance_label_node: Label = null
+
+var current_bet: int = 0
+var betting_phase: bool = false
+
+
 func _ready() -> void:
-	pass # Replace with function body.
+	balance = starting_balance
+	reroll_charges = starting_reroll_charges
+	peek_charges = starting_peek_charges
+	swap_cooldown = 0
+	peek_cooldown = 0
+
+	is_high_roller_round = (mode_selection == 1)
+	is_boss_round = (mode_selection == 2)
+	boss_balance = boss_starting_balance
+	boss_cumulative_won = 0
+	boss_face_stage = 0
+	boss_defeated = false
+
+	balance_label_node = _find_relative_node("BalanceLabel") as Label
+	bet_label_node = _find_relative_node("BetLabel") as Label
+	player_total_label_node = _find_relative_node("PlayerTotal") as Label
+	dealer_total_label_node = _find_relative_node("DealerTotal") as Label
+	boss_balance_label_node = _resolve_boss_balance_label()
+
+	# Only toggle optional dealer sub-containers if they actually exist in this scene.
+	# Never force Boss off when mode_selection != 2 so backgrounds/art inside Boss stay visible.
+	var normal_dealer = _find_relative_node("Normal dealer")
+	var hr_dealer = _find_relative_node("HR dealer")
+	var boss_dealer = _find_relative_node("Boss dealer")
+
+	if normal_dealer and normal_dealer is Control:
+		normal_dealer.visible = not is_high_roller_round and not is_boss_round
+	if hr_dealer and hr_dealer is Control:
+		hr_dealer.visible = is_high_roller_round
+	if boss_dealer and boss_dealer is Control:
+		boss_dealer.visible = is_boss_round
+
+	if is_boss_round:
+		var boss_node = _find_relative_node("Boss")
+		if boss_node and boss_node is Control:
+			boss_node.visible = true
+		_prepare_boss_faces()
+		min_bet = 2500
+		max_bet = 50000
+		dealer_hand_node = _find_relative_node("BS_Dealerhand") as Control
+		player_hand_node_list = [
+			_find_relative_node("BS_PlayerHand") as Control,
+			_find_relative_node("BS_PlayerHand2") as Control,
+			_find_relative_node("BS_PlayerHand3") as Control,
+			_find_relative_node("BS_PlayerHand4") as Control
+		]
+	elif is_high_roller_round:
+		min_bet = 1000
+		max_bet = 10000
+		dealer_hand_node = _find_relative_node("HR_Dealerhand") as Control
+		player_hand_node_list = [
+			_find_relative_node("HR_PlayerHand") as Control,
+			_find_relative_node("HR_PlayerHand2") as Control,
+			_find_relative_node("HR_PlayerHand3") as Control,
+			_find_relative_node("HR_PlayerHand4") as Control
+		]
+	else:
+		dealer_hand_node = _find_relative_node("DealerHand") as Control
+		player_hand_node_list = [
+			_find_relative_node("PlayerHand") as Control,
+			_find_relative_node("PlayerHand2") as Control,
+			_find_relative_node("PlayerHand3") as Control,
+			_find_relative_node("PlayerHand4") as Control
+		]
+
+	player_hand_node = player_hand_node_list[0] if not player_hand_node_list.is_empty() else null
+	current_bet = 0
+	betting_phase = true
+	is_awaiting_card_select = false
+	is_processing_turn = false
+
+	if not anim_player:
+		anim_player = _find_relative_node("AnimationPlayer") as AnimationPlayer
+
+	_setup_button_constraints()
+
+	await get_tree().process_frame
+
+	var s_btn = _get_start_button()
+	if s_btn:
+		_clean_connect(s_btn.pressed, Callable(self, "_on_action_pressed").bind("start"))
+
+	for act in ["hit", "stand", "double", "split", "fold", "quit"]:
+		var btn = _get_action_button(act)
+		if btn:
+			_clean_connect(btn.pressed, Callable(self, "_on_action_pressed").bind(act))
+
+	_connect_button("min bet", _on_min_bet_pressed)
+	_connect_button("max bet", _on_max_bet_pressed)
+	_connect_button("half bet", _on_half_bet_pressed)
+
+	var swap_btn = _get_swap_button()
+	if swap_btn:
+		_clean_connect(swap_btn.pressed, _on_swapcard_pressed)
+
+	var peek_btn = _get_peek_button()
+	if peek_btn:
+		_clean_connect(peek_btn.pressed, _on_seecard_pressed)
+
+	var bet_in = _find_relative_node("BetInput")
+	if bet_in and bet_in is LineEdit:
+		_clean_connect(bet_in.text_submitted, _on_bet_input_text_submitted)
+
+	var clear_btn = _find_relative_node("clear_bet")
+	if clear_btn and clear_btn is Button:
+		_clean_connect(clear_btn.pressed, _clear_bet)
+
+	_reset_deck()
+	_reset_game_to_idle()
 
 
-# Called every frame. 'delta' is the elapsed time since the previous frame.
-func _process(delta: float) -> void:
-	pass
+func _setup_button_constraints() -> void:
+	for node in player_hand_node_list:
+		if node and is_instance_valid(node):
+			node.mouse_filter = Control.MOUSE_FILTER_PASS
+
+	var v2 = _get_vbox2()
+	if v2:
+		v2.mouse_filter = Control.MOUSE_FILTER_PASS
+
+	var v1 = _get_vbox1()
+	if v1:
+		v1.mouse_filter = Control.MOUSE_FILTER_PASS
+
+	var swap_btn = _get_swap_button()
+	if swap_btn:
+		swap_btn.clip_text = true
+		if swap_btn.custom_minimum_size.x <= 0:
+			swap_btn.custom_minimum_size = Vector2(180, 40)
+
+	var peek_btn = _get_peek_button()
+	if peek_btn:
+		peek_btn.clip_text = true
+		if peek_btn.custom_minimum_size.x <= 0:
+			peek_btn.custom_minimum_size = Vector2(180, 40)
+
+
+func _clean_connect(sig: Signal, callable: Callable) -> void:
+	for conn in sig.get_connections():
+		if conn.callable == callable:
+			sig.disconnect(conn.callable)
+	sig.connect(callable)
+
+
+func _connect_button(node_name: String, callable: Callable) -> void:
+	var btn = _find_relative_node(node_name)
+	if btn and btn is Button:
+		_clean_connect(btn.pressed, callable)
+
+
+func _get_start_button() -> Button:
+	if start_button:
+		return start_button
+	for name_variant in ["start", "Start", "StartButton", "start_button", "Deal", "DealButton", "deal", "DealBtn"]:
+		var btn = _find_relative_node(name_variant)
+		if btn and btn is Button:
+			return btn
+	return null
+
+
+func _get_action_button(primary_name: String) -> Button:
+	var variants: Array[String] = []
+	match primary_name.to_lower():
+		"hit": variants = ["hit", "Hit", "HitButton", "hit_button", "HitBtn"]
+		"stand": variants = ["stand", "Stand", "StandButton", "stand_button", "StandBtn"]
+		"double": variants = ["double", "Double", "DoubleButton", "double_down", "DoubleBtn"]
+		"split": variants = ["split", "Split", "SplitButton", "split_button", "SplitBtn"]
+		"fold": variants = ["fold", "Fold", "FoldButton", "fold_button", "FoldBtn"]
+		"quit": variants = ["quit", "Quit", "QuitButton", "quit_button", "QuitBtn", "Exit"]
+
+	for variant in variants:
+		var btn = _find_relative_node(variant)
+		if btn and btn is Button:
+			return btn
+	return null
+
+
+func _get_vbox1() -> Control:
+	var node = _find_relative_node("VBoxContainer")
+	return node if node is Control else null
+
+
+func _get_vbox2() -> Control:
+	if vbox2 and is_instance_valid(vbox2):
+		return vbox2
+	var node = _find_relative_node("VBoxContainer2")
+	return node if node is Control else null
+
+
+func _on_bet_input_text_submitted(_new_text: String) -> void:
+	_on_place_bet_pressed()
+
+
+func _process(_delta: float) -> void:
+	_update_swapcard_button_ui()
+	_update_peek_button_ui()
+	_update_counter_ui()
+	_update_table_limit_label()
+	_update_betting_button_ui()
+	_update_score_labels()
+	_update_boss_ui()
+
+
+# ============================================================
+# UI Updates & Boss Management
+# ============================================================
+
+func _resolve_boss_balance_label() -> Label:
+	if boss_balance_label and is_instance_valid(boss_balance_label):
+		return boss_balance_label
+	var lbl := _find_relative_node("Boss/BossBalance") as Label
+	if not lbl:
+		lbl = _find_relative_node("BossBalance") as Label
+	if not lbl and get_tree().current_scene:
+		lbl = get_tree().current_scene.find_child("BossBalance", true, false) as Label
+	return lbl
+
+
+func _update_boss_ui() -> void:
+	if not boss_balance_label_node or not is_instance_valid(boss_balance_label_node):
+		boss_balance_label_node = _resolve_boss_balance_label()
+	if not boss_balance_label_node:
+		return
+
+	boss_balance_label_node.text = "YOU WIN!" if boss_balance < 0 else "Boss Balance: $" + str(boss_balance)
+	if is_boss_round or always_show_boss_balance:
+		boss_balance_label_node.visible = true
+
+
+func _find_boss_mask_node() -> Node:
+	var mask_node := _find_relative_node("AspectRatioContainer/Mask")
+	if not mask_node:
+		mask_node = _find_relative_node("Boss/AspectRatioContainer/Mask")
+	if not mask_node:
+		mask_node = _find_relative_node("Mask")
+	return mask_node
+
+
+func _set_node_texture(node: Node, tex: Texture2D) -> bool:
+	if not node or not tex:
+		return false
+	if node is TextureRect:
+		node.texture = tex
+		return true
+	if node is Sprite2D:
+		node.texture = tex
+		return true
+	for child in node.get_children():
+		if _set_node_texture(child, tex):
+			return true
+	return false
+
+
+func _get_node_texture(node: Node) -> Texture2D:
+	if not node:
+		return null
+	if node is TextureRect:
+		return node.texture
+	if node is Sprite2D:
+		return node.texture
+	for child in node.get_children():
+		var found := _get_node_texture(child)
+		if found:
+			return found
+	return null
+
+
+func _prepare_boss_faces() -> void:
+	var mask_node := _find_boss_mask_node()
+	if mask_node and is_instance_valid(mask_node):
+		_boss_initial_mask_node = mask_node
+		if not boss_mask_texture:
+			boss_mask_texture = _get_node_texture(mask_node)
+		else:
+			_set_node_texture(mask_node, boss_mask_texture)
+		if mask_node is CanvasItem:
+			mask_node.visible = true
+
+	for face_name in ["Face1", "Face2"]:
+		var face_node := _find_relative_node(face_name)
+		if face_node and face_node is CanvasItem:
+			face_node.visible = false
+
+
+func _check_boss_face() -> void:
+	if boss_balance < 0 and not boss_defeated:
+		boss_defeated = true
+		_disable_gameplay_buttons()
+		_set_betting_controls_enabled(false)
+		var s_btn = _get_start_button()
+		if s_btn:
+			_set_button_visual_state(s_btn, false, true)
+		_update_boss_ui()
+		await get_tree().create_timer(1.5).timeout
+		_reset_boss_for_replay()
+		return
+
+	if boss_balance <= boss_face2_threshold and boss_face_stage < 2:
+		boss_face_stage = 2
+		_replace_mask_with_face("Face2")
+	elif boss_balance <= boss_face1_threshold and boss_face_stage < 1:
+		boss_face_stage = 1
+		_replace_mask_with_face("Face1")
+
+
+func _reset_boss_for_replay() -> void:
+	boss_defeated = false
+	boss_balance = boss_starting_balance
+	boss_cumulative_won = 0
+	boss_face_stage = 0
+	_prepare_boss_faces()
+	_reset_game_to_idle()
+
+
+func _replace_mask_with_face(face_name: String) -> void:
+	var mask_node := _boss_initial_mask_node if (_boss_initial_mask_node and is_instance_valid(_boss_initial_mask_node)) else _find_boss_mask_node()
+	if not mask_node:
+		push_warning("Boss face swap skipped: Mask node not found.")
+		return
+
+	var target_tex: Texture2D = null
+	match face_name:
+		"Face1":
+			target_tex = boss_face1_texture
+		"Face2":
+			target_tex = boss_face2_texture
+		_:
+			target_tex = boss_mask_texture
+
+	var face_node := _find_relative_node(face_name)
+	if not target_tex and face_node:
+		target_tex = _get_node_texture(face_node)
+
+	if target_tex and _set_node_texture(mask_node, target_tex):
+		if mask_node is CanvasItem:
+			mask_node.visible = true
+		return
+
+	# Fallback if you later enable Face1/Face2 nodes in the tree instead of textures
+	if face_node and face_node is CanvasItem:
+		for other_name in ["Face1", "Face2"]:
+			var other := _find_relative_node(other_name)
+			if other is CanvasItem:
+				other.visible = (other_name == face_name)
+		if mask_node is CanvasItem:
+			mask_node.visible = false
+
+
+func _update_score_labels() -> void:
+	if not player_total_label_node:
+		player_total_label_node = _find_relative_node("PlayerTotal") as Label
+	if not dealer_total_label_node:
+		dealer_total_label_node = _find_relative_node("DealerTotal") as Label
+
+	if player_total_label_node:
+		if player_hands.is_empty() or player_hands[0].is_empty():
+			player_total_label_node.text = "Player: 0"
+		else:
+			var active_hand = player_hands[current_hand_index] if current_hand_index < player_hands.size() else player_hands[0]
+			player_total_label_node.text = "Player: " + str(calculate_score(active_hand))
+			if player_hands.size() > 1:
+				player_total_label_node.text += " (Hand %d/%d)" % [current_hand_index + 1, player_hands.size()]
+
+	if dealer_total_label_node:
+		if dealer_hand.is_empty():
+			dealer_total_label_node.text = "Dealer: 0"
+		else:
+			var is_hidden = dealer_hidden_card_rect != null and dealer_hidden_card_rect.texture == card_back
+			if is_hidden:
+				var visible_cards: Array[Dictionary] = dealer_hand.slice(1)
+				dealer_total_label_node.text = "Dealer: " + str(calculate_score(visible_cards))
+			else:
+				dealer_total_label_node.text = "Dealer: " + str(calculate_score(dealer_hand))
+
+
+func _set_button_visual_state(btn: BaseButton, enabled: bool, visible_state: bool = true) -> void:
+	if not btn or not is_instance_valid(btn):
+		return
+	btn.visible = visible_state
+	btn.disabled = not enabled
+	btn.mouse_filter = Control.MOUSE_FILTER_STOP if enabled else Control.MOUSE_FILTER_IGNORE
+	if enabled:
+		btn.modulate = Color(1, 1, 1, 1.0)
+		btn.self_modulate = Color(1, 1, 1, 1.0)
+	else:
+		btn.modulate = Color(0.55, 0.55, 0.55, 0.65)
+		btn.self_modulate = Color(0.55, 0.55, 0.55, 0.65)
+
+
+func _update_swapcard_button_ui() -> void:
+	var btn = _get_swap_button()
+	if not btn:
+		return
+
+	var hit_btn = _get_action_button("hit")
+	var active_hand = player_hands[current_hand_index] if current_hand_index < player_hands.size() else []
+	var is_player_turn = not betting_phase and hit_btn and not hit_btn.disabled and active_hand.size() == 2
+
+	if not is_player_turn or reroll_charges <= 0 or is_processing_turn:
+		btn.text = "Swap Card"
+		_set_button_visual_state(btn, false, true)
+		return
+
+	if swap_cooldown <= 0:
+		btn.text = "Tap Card (%d)" % reroll_charges if is_awaiting_card_select else "Swap Card (%d)" % reroll_charges
+		_set_button_visual_state(btn, true, true)
+	else:
+		var rnd_label = "r" if swap_cooldown == 1 else "rs"
+		btn.text = "Swap (%d | %d%s)" % [reroll_charges, swap_cooldown, rnd_label]
+		_set_button_visual_state(btn, false, true)
+
+
+func _update_peek_button_ui() -> void:
+	var btn = _get_peek_button()
+	if not btn:
+		return
+
+	var hit_btn = _get_action_button("hit")
+	var active_hand = player_hands[current_hand_index] if current_hand_index < player_hands.size() else []
+	var is_player_turn = not betting_phase and hit_btn and not hit_btn.disabled and active_hand.size() >= 2
+
+	if not is_player_turn or peek_charges <= 0 or is_processing_turn:
+		btn.text = "Peek Card"
+		_set_button_visual_state(btn, false, true)
+		return
+
+	if peek_cooldown <= 0:
+		btn.text = "Peek Card (%d)" % peek_charges
+		_set_button_visual_state(btn, true, true)
+	else:
+		var rnd_label = "r" if peek_cooldown == 1 else "rs"
+		btn.text = "Peek (%d | %d%s)" % [peek_charges, peek_cooldown, rnd_label]
+		_set_button_visual_state(btn, false, true)
+
+
+func _update_counter_ui() -> void:
+	var count_label = _get_cardcounter_label()
+	if count_label:
+		count_label.visible = show_card_counter
+		count_label.text = "Count: %+d" % running_count
+
+	var deck_label = _get_deckcounter_label()
+	if deck_label:
+		deck_label.visible = show_deck_counter
+		deck_label.text = "Cards Left: %d" % draw_pile.size()
+
+
+func _update_table_limit_label() -> void:
+	var limit_label = _get_table_limit_label()
+	if limit_label:
+		limit_label.text = "Min Bet: $%d  |  Max Bet: $%d" % [min_bet, max_bet]
+
+
+# ============================================================
+# Consumable Actions
+# ============================================================
+
+func _on_swapcard_pressed() -> void:
+	if is_processing_turn or betting_phase or boss_defeated:
+		return
+
+	var active_hand = player_hands[current_hand_index] if current_hand_index < player_hands.size() else []
+	if swap_cooldown <= 0 and reroll_charges > 0 and active_hand.size() == 2 and not draw_pile.is_empty():
+		if not is_awaiting_card_select:
+			is_awaiting_card_select = true
+			var current_container = player_hand_node_list[current_hand_index]
+			if current_container:
+				for child in current_container.get_children():
+					if child is Control:
+						child.modulate = Color(1.3, 1.3, 0.7)
+		else:
+			_reset_card_highlights()
+
+
+func _select_card_to_swap(index: int) -> void:
+	if is_processing_turn or not is_awaiting_card_select or boss_defeated:
+		return
+	var active_hand = player_hands[current_hand_index] if current_hand_index < player_hands.size() else []
+	if active_hand.size() != 2 or index < 0 or index >= active_hand.size():
+		return
+	if swap_cooldown > 0 or reroll_charges <= 0:
+		return
+	_execute_swap(index)
+
+
+func _execute_swap(target_index: int) -> void:
+	is_processing_turn = true
+	is_awaiting_card_select = false
+
+	reroll_charges -= 1
+	swap_cooldown = 3
+
+	var active_hand = player_hands[current_hand_index]
+	var removed_card = active_hand[target_index]
+	discard_pile.append(removed_card)
+	active_hand.remove_at(target_index)
+
+	_reset_card_highlights()
+	_play_anim()
+
+	if not draw_pile.is_empty():
+		var new_card = draw_pile.pop_back()
+		active_hand.append(new_card)
+		_update_running_count(new_card["value"])
+
+	_refresh_all_player_hands_ui()
+
+	var current_score = calculate_score(active_hand)
+	if current_score > 21:
+		_disable_gameplay_buttons()
+		await get_tree().create_timer(deal_delay).timeout
+
+		if is_boss_round:
+			boss_balance += player_bets[current_hand_index]
+			await _check_boss_face()
+		if boss_defeated:
+			return
+
+		if current_hand_index < player_hands.size() - 1:
+			current_hand_index += 1
+			is_processing_turn = false
+			_enable_gameplay_buttons()
+		else:
+			var all_busted = true
+			for h in player_hands:
+				if calculate_score(h) <= 21:
+					all_busted = false
+					break
+			if all_busted:
+				reveal_dealer_card()
+				_end_round()
+			else:
+				_run_dealer_ai()
+	elif current_score == 21:
+		_disable_gameplay_buttons()
+		await get_tree().create_timer(deal_delay).timeout
+		if current_hand_index < player_hands.size() - 1:
+			current_hand_index += 1
+			is_processing_turn = false
+			_enable_gameplay_buttons()
+		else:
+			_run_dealer_ai()
+	else:
+		is_processing_turn = false
+
+
+func _on_seecard_pressed() -> void:
+	if is_processing_turn or betting_phase or boss_defeated:
+		return
+
+	var hit_btn = _get_action_button("hit")
+	if not hit_btn or hit_btn.disabled:
+		return
+
+	if peek_cooldown <= 0 and peek_charges > 0:
+		peek_charges -= 1
+		peek_cooldown = 3
+		reveal_dealer_card()
+
+
+# ============================================================
+# Gameplay Logic
+# ============================================================
+
+func _calculate_win_payout(base_win_amount: int) -> int:
+	return base_win_amount + int(base_win_amount * win_bonus_ratio)
+
+
+func _apply_loss_reduction() -> void:
+	if current_bet > 0 and loss_protection_ratio > 0.0:
+		balance += int(current_bet * loss_protection_ratio)
+
+
+func _update_running_count(card_val: int) -> void:
+	if card_val in [2, 3, 4, 5, 6]:
+		running_count += 1
+	elif card_val in [10, 11]:
+		running_count -= 1
+
+
+func _reset_card_highlights() -> void:
+	is_awaiting_card_select = false
+	for container in player_hand_node_list:
+		if container and is_instance_valid(container):
+			for child in container.get_children():
+				if child is Control:
+					child.modulate = Color.WHITE
+					child.position.y = 0
+
+
+func _show_vbox2_gameplay_buttons() -> void:
+	var v2 = _get_vbox2()
+	if v2:
+		v2.visible = true
+		v2.show()
+	for act in ["hit", "stand", "double", "split", "fold"]:
+		var btn = _get_action_button(act)
+		if btn:
+			btn.visible = true
+			btn.show()
+	var swap_btn = _get_swap_button()
+	if swap_btn:
+		swap_btn.visible = true
+		swap_btn.show()
+	var peek_btn = _get_peek_button()
+	if peek_btn:
+		peek_btn.visible = true
+		peek_btn.show()
+
+
+func _disable_gameplay_buttons() -> void:
+	var v2 = _get_vbox2()
+	if v2:
+		v2.visible = true
+	for act in ["hit", "stand", "double", "split", "fold"]:
+		var btn = _get_action_button(act)
+		if btn:
+			_set_button_visual_state(btn, false, true)
+	var swap_btn = _get_swap_button()
+	if swap_btn:
+		_set_button_visual_state(swap_btn, false, true)
+	var peek_btn = _get_peek_button()
+	if peek_btn:
+		_set_button_visual_state(peek_btn, false, true)
+
+
+func _enable_gameplay_buttons() -> void:
+	if boss_defeated:
+		return
+	_show_vbox2_gameplay_buttons()
+
+	var active_hand = player_hands[current_hand_index] if current_hand_index < player_hands.size() else []
+	var active_bet = player_bets[current_hand_index] if current_hand_index < player_bets.size() else current_bet
+
+	_set_button_visual_state(_get_action_button("hit"), true, true)
+	_set_button_visual_state(_get_action_button("stand"), true, true)
+
+	var can_double = balance >= active_bet and active_hand.size() == 2
+	_set_button_visual_state(_get_action_button("double"), can_double, true)
+
+	var can_split = false
+	if player_hands.size() < 4 and active_hand.size() == 2 and balance >= active_bet:
+		if active_hand[0]["value"] == active_hand[1]["value"]:
+			if active_hand[0]["rank"] == "A":
+				can_split = (player_hands.size() == 1 and current_hand_index == 0)
+			else:
+				can_split = true
+	_set_button_visual_state(_get_action_button("split"), can_split, true)
+
+	var can_fold = active_hand.size() == 2 and player_hands.size() == 1
+	_set_button_visual_state(_get_action_button("fold"), can_fold, true)
+
+	_update_swapcard_button_ui()
+	_update_peek_button_ui()
+
+
+func _set_betting_controls_enabled(enabled: bool) -> void:
+	if boss_defeated:
+		return
+	var node_names = ["BetInput", "clear_bet", "min bet", "max bet", "half bet", "quit"]
+	for n_name in node_names:
+		var node = _find_relative_node(n_name) if n_name != "quit" else _get_action_button("quit")
+		if node and is_instance_valid(node):
+			if node is LineEdit:
+				node.visible = true
+				node.editable = enabled
+				node.modulate = Color(1, 1, 1, 1.0) if enabled else Color(0.55, 0.55, 0.55, 0.65)
+			elif node is BaseButton:
+				if n_name == "quit":
+					_set_button_visual_state(node, true, true)
+				else:
+					_set_button_visual_state(node, enabled, true)
+
+
+func _reset_game_to_idle() -> void:
+	if boss_defeated:
+		return
+	betting_phase = true
+	is_awaiting_card_select = false
+	is_processing_turn = false
+	current_hand_index = 0
+	player_bets = []
+
+	_disable_gameplay_buttons()
+	_set_betting_controls_enabled(true)
+
+	var s_btn = _get_start_button()
+	if s_btn:
+		s_btn.text = "Start Game" if current_bet < min_bet else "Deal Cards"
+		var can_start = current_bet >= min_bet and current_bet <= max_bet
+		_set_button_visual_state(s_btn, can_start, true)
+
+	_update_money_display()
+	_update_score_labels()
+	_update_boss_ui()
+
+
+func _update_money_display() -> void:
+	if balance_label_node:
+		balance_label_node.text = "Balance: $" + str(balance)
+	if bet_label_node:
+		var total_displayed_bet = current_bet
+		if not player_bets.is_empty():
+			total_displayed_bet = 0
+			for b in player_bets:
+				total_displayed_bet += b
+		bet_label_node.text = "Current Bet: $" + str(total_displayed_bet)
+
+
+# ============================================================
+# BETTING LOGIC & QUICK BET BUTTONS
+# ============================================================
+
+func _on_place_bet_pressed() -> void:
+	if is_processing_turn or not betting_phase_active() or boss_defeated:
+		return
+
+	var bet_in = _find_relative_node("BetInput")
+	if not bet_in or not (bet_in is LineEdit):
+		return
+
+	var text = bet_in.text.strip_edges()
+	if not text.is_valid_int() or text.to_int() <= 0:
+		return
+
+	_add_bet_amount(text.to_int())
+	bet_in.text = ""
+
+
+func _add_bet_amount(amount: int) -> void:
+	if amount <= 0 or boss_defeated:
+		return
+
+	var remaining_to_max = max_bet - current_bet
+	var amount_to_add = min(amount, remaining_to_max)
+	amount_to_add = min(amount_to_add, balance)
+
+	if amount_to_add <= 0:
+		_update_betting_button_ui()
+		return
+
+	balance -= amount_to_add
+	current_bet += amount_to_add
+
+	_update_money_display()
+	_update_betting_button_ui()
+	_refresh_start_button_state()
+
+
+func _apply_bet_amount(target_bet: int) -> void:
+	if boss_defeated:
+		return
+	target_bet = clamp(target_bet, 0, max_bet)
+	var needed = target_bet - current_bet
+
+	if needed > 0:
+		var amount_to_add = min(needed, balance)
+		balance -= amount_to_add
+		current_bet += amount_to_add
+	elif needed < 0:
+		var refund = abs(needed)
+		balance += refund
+		current_bet -= refund
+
+	_update_money_display()
+	_update_betting_button_ui()
+	_refresh_start_button_state()
+
+
+func _refresh_start_button_state() -> void:
+	var s_btn = _get_start_button()
+	if not s_btn:
+		return
+	s_btn.text = "Deal Cards" if current_bet >= min_bet else "Start Game"
+	var can_start = betting_phase and not is_processing_turn and current_bet >= min_bet and current_bet <= max_bet
+	_set_button_visual_state(s_btn, can_start, true)
+
+
+func betting_phase_active() -> bool:
+	return betting_phase and not is_processing_turn and not boss_defeated
+
+
+func _on_min_bet_pressed() -> void:
+	if not betting_phase_active():
+		return
+	_add_bet_amount(min_bet)
+
+
+func _on_max_bet_pressed() -> void:
+	if not betting_phase_active():
+		return
+	var available_max = min(max_bet, current_bet + balance)
+	if available_max > current_bet:
+		_apply_bet_amount(available_max)
+
+
+func _on_half_bet_pressed() -> void:
+	if not betting_phase_active():
+		return
+	var half_amount: int = int(balance / 2)
+	var room_left: int = max_bet - current_bet
+	var amount: int = int(min(half_amount, room_left))
+	if amount > 0:
+		_add_bet_amount(amount)
+
+
+func _clear_bet() -> void:
+	if not betting_phase_active():
+		return
+	balance += current_bet
+	current_bet = 0
+	_update_money_display()
+	_update_betting_button_ui()
+	_refresh_start_button_state()
+
+
+# ============================================================
+# BETTING BUTTON VISUAL STATE
+# ============================================================
+
+func _update_betting_button_ui() -> void:
+	var min_btn = _find_relative_node("min bet") as BaseButton
+	var half_btn = _find_relative_node("half bet") as BaseButton
+	var max_btn = _find_relative_node("max bet") as BaseButton
+	var clear_btn = _find_relative_node("clear_bet") as BaseButton
+
+	if not betting_phase_active():
+		for btn in [min_btn, half_btn, max_btn, clear_btn]:
+			if btn:
+				_set_button_visual_state(btn, false, true)
+		return
+
+	var can_add = current_bet < max_bet and balance > 0
+	_set_button_visual_state(min_btn, can_add, true)
+
+	var half_amount: int = int(balance / 2)
+	_set_button_visual_state(half_btn, can_add and half_amount > 0, true)
+	_set_button_visual_state(max_btn, can_add, true)
+	_set_button_visual_state(clear_btn, current_bet > 0, true)
+
+
+func _reset_deck() -> void:
+	draw_pile.clear()
+	discard_pile.clear()
+	running_count = 0
+
+	for suit in SUITS:
+		for i in range(RANKS.size()):
+			var rank_str = RANKS[i]
+			var val = (i + 2) if i < 9 else (10 if i < 12 else 11)
+			var tex_path = "res://Cards/%s_%s.png" % [suit, rank_str]
+			var tex = load(tex_path) if ResourceLoader.exists(tex_path) else null
+
+			draw_pile.append({
+				"texture": tex,
+				"value": val,
+				"rank": rank_str,
+				"suit": suit
+			})
+
+	draw_pile.shuffle()
+
+
+func _clear_table() -> void:
+	for hand in player_hands:
+		for card in hand:
+			discard_pile.append(card)
+	for card in dealer_hand:
+		discard_pile.append(card)
+
+	player_hands = [[]]
+	player_bets = [current_bet]
+	current_hand_index = 0
+	dealer_hand.clear()
+	dealer_hidden_card_rect = null
+	is_awaiting_card_select = false
+
+	for container in player_hand_node_list:
+		if container and is_instance_valid(container):
+			container.show()
+			for child in container.get_children():
+				child.queue_free()
+
+	if dealer_hand_node:
+		for child in dealer_hand_node.get_children():
+			child.queue_free()
+
+	_update_score_labels()
+
+
+func _refresh_all_player_hands_ui() -> void:
+	for i in range(player_hand_node_list.size()):
+		var container = player_hand_node_list[i]
+		if not container or not is_instance_valid(container):
+			continue
+
+		for child in container.get_children():
+			child.queue_free()
+
+		if i < player_hands.size() and not player_hands[i].is_empty():
+			container.show()
+			for card in player_hands[i]:
+				var rect = TextureRect.new()
+				rect.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
+				rect.custom_minimum_size = Vector2(80, 120)
+				rect.texture = card["texture"]
+				rect.mouse_filter = Control.MOUSE_FILTER_STOP
+				rect.mouse_default_cursor_shape = Control.CURSOR_POINTING_HAND
+
+				rect.gui_input.connect(func(event: InputEvent):
+					if event is InputEventMouseButton and event.pressed and event.button_index == MOUSE_BUTTON_LEFT:
+						if is_instance_valid(rect) and is_awaiting_card_select:
+							_select_card_to_swap(rect.get_index())
+				)
+
+				rect.modulate = Color(1, 1, 1, 1)
+				container.add_child(rect)
+		else:
+			container.hide()
+
+
+func _deal_card_to_active_hand(is_hidden: bool = false) -> void:
+	if draw_pile.is_empty():
+		_reset_deck()
+
+	var card = draw_pile.pop_back()
+	player_hands[current_hand_index].append(card)
+
+	if not is_hidden:
+		_update_running_count(card["value"])
+
+	_refresh_all_player_hands_ui()
+	_update_score_labels()
+
+
+func _deal_dealer_card(is_hidden: bool = false) -> void:
+	if draw_pile.is_empty():
+		_reset_deck()
+
+	var card = draw_pile.pop_back()
+	dealer_hand.append(card)
+
+	if not is_hidden:
+		_update_running_count(card["value"])
+
+	if dealer_hand_node and is_instance_valid(dealer_hand_node):
+		var rect = TextureRect.new()
+		rect.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
+		rect.custom_minimum_size = Vector2(80, 120)
+
+		var current_card_back = card_back if card_back else preload("res://Cards/back_dark.png")
+		rect.texture = current_card_back if is_hidden else card["texture"]
+
+		if is_hidden:
+			dealer_hidden_card_rect = rect
+
+		rect.modulate = Color(0, 0, 0, 1)
+		dealer_hand_node.add_child(rect)
+
+		var tween = create_tween()
+		tween.tween_property(rect, "modulate", Color(1, 1, 1, 1), 0.35)\
+			.set_trans(Tween.TRANS_QUAD)\
+			.set_ease(Tween.EASE_OUT)
+
+	_update_score_labels()
+
+
+func _play_anim() -> void:
+	if not anim_player:
+		anim_player = _find_relative_node("AnimationPlayer") as AnimationPlayer
+	if not anim_player:
+		return
+
+	if is_boss_round:
+		for anim_name in ["Bossio", "bossio"]:
+			if anim_player.has_animation(anim_name):
+				anim_player.play(anim_name)
+				return
+
+	if is_high_roller_round:
+		for anim_name in ["test2", "Test2"]:
+			if anim_player.has_animation(anim_name):
+				anim_player.play(anim_name)
+				return
+
+	if anim_player.has_animation("Test"):
+		anim_player.play("Test")
+	elif anim_player.has_animation("test2"):
+		anim_player.play("test2")
+	elif anim_player.get_animation_list().size() > 0:
+		anim_player.play(anim_player.get_animation_list()[0])
+
+
+# ============================================================
+# ROUND LOGIC
+# ============================================================
+
+func start_new_round() -> void:
+	if boss_defeated:
+		return
+	if current_bet < min_bet or current_bet > max_bet:
+		return
+
+	is_processing_turn = true
+	betting_phase = false
+	_clear_table()
+	player_bets = [current_bet]
+	_update_money_display()
+	_update_boss_ui()
+
+	if draw_pile.size() < RESHUFFLE_THRESHOLD:
+		_reset_deck()
+
+	_set_betting_controls_enabled(false)
+
+	var s_btn = _get_start_button()
+	if s_btn:
+		_set_button_visual_state(s_btn, false, true)
+
+	_show_vbox2_gameplay_buttons()
+	_disable_gameplay_buttons()
+
+	for i in range(1, player_hand_node_list.size()):
+		if player_hand_node_list[i]:
+			player_hand_node_list[i].hide()
+
+	_play_anim()
+	current_hand_index = 0
+	_deal_card_to_active_hand(false)
+	await get_tree().create_timer(deal_delay).timeout
+
+	_deal_dealer_card(true)
+	await get_tree().create_timer(deal_delay).timeout
+
+	_deal_card_to_active_hand(false)
+	await get_tree().create_timer(deal_delay).timeout
+
+	_deal_dealer_card(false)
+	await get_tree().create_timer(deal_delay).timeout
+
+	if calculate_score(player_hands[0]) == 21 and player_hands.size() == 1:
+		reveal_dealer_card()
+		if calculate_score(dealer_hand) == 21:
+			balance += current_bet
+		else:
+			var base_payout = current_bet + int(current_bet * 1.5)
+			var total_payout = _calculate_win_payout(base_payout)
+			var net_win = total_payout - current_bet
+			balance += total_payout
+			if is_boss_round:
+				boss_balance -= net_win
+				boss_cumulative_won += net_win
+				await _check_boss_face()
+		if boss_defeated:
+			return
+		_end_round()
+		return
+
+	is_processing_turn = false
+	_enable_gameplay_buttons()
+
+
+func reveal_dealer_card() -> void:
+	if dealer_hidden_card_rect and not dealer_hand.is_empty():
+		if dealer_hidden_card_rect.texture == card_back:
+			_update_running_count(dealer_hand[0]["value"])
+
+		dealer_hidden_card_rect.modulate = Color(0, 0, 0, 1)
+		dealer_hidden_card_rect.texture = dealer_hand[0]["texture"]
+
+		var tween = create_tween()
+		tween.tween_property(dealer_hidden_card_rect, "modulate", Color(1, 1, 1, 1), 0.3)\
+			.set_trans(Tween.TRANS_QUAD)\
+			.set_ease(Tween.EASE_OUT)
+
+		_update_score_labels()
+
+
+func calculate_score(hand: Array) -> int:
+	var total = 0
+	var aces = 0
+
+	for card in hand:
+		total += card["value"]
+		if card["value"] == 11:
+			aces += 1
+
+	while total > 21 and aces > 0:
+		total -= 10
+		aces -= 1
+
+	return total
+
+
+func _run_dealer_ai() -> void:
+	is_processing_turn = true
+	_disable_gameplay_buttons()
+	reveal_dealer_card()
+
+	while calculate_score(dealer_hand) < 17:
+		_play_anim()
+		_deal_dealer_card(false)
+		await get_tree().create_timer(deal_delay).timeout
+
+	await _determine_winners()
+
+
+func _determine_winners() -> void:
+	var d_score = calculate_score(dealer_hand)
+
+	for i in range(player_hands.size()):
+		var p_score = calculate_score(player_hands[i])
+		var hand_bet = player_bets[i]
+
+		if p_score > 21:
+			if is_boss_round:
+				boss_balance += hand_bet
+				await _check_boss_face()
+		elif d_score > 21 or p_score > d_score:
+			var total_payout = _calculate_win_payout(hand_bet * 2)
+			var net_win = total_payout - hand_bet
+			balance += total_payout
+			if is_boss_round:
+				boss_balance -= net_win
+				boss_cumulative_won += net_win
+				await _check_boss_face()
+		elif p_score == d_score:
+			balance += hand_bet
+		else:
+			if is_boss_round:
+				boss_balance += hand_bet
+				await _check_boss_face()
+			if hand_bet > 0 and loss_protection_ratio > 0.0:
+				balance += int(hand_bet * loss_protection_ratio)
+
+	if boss_defeated:
+		return
+	_end_round()
+
+
+func _end_round() -> void:
+	if boss_defeated:
+		return
+	current_bet = 0
+	is_processing_turn = false
+	current_hand_index = 0
+
+	if swap_cooldown > 0:
+		swap_cooldown -= 1
+	if peek_cooldown > 0:
+		peek_cooldown -= 1
+
+	_update_money_display()
+	_update_boss_ui()
+	_reset_card_highlights()
+	_reset_game_to_idle()
+
+
+# ============================================================
+# ACTIONS
+# ============================================================
+
+func _on_action_pressed(action: String) -> void:
+	if boss_defeated:
+		return
+	if is_processing_turn and action != "start" and action != "quit":
+		return
+
+	match action:
+		"start":
+			if current_bet >= min_bet and current_bet <= max_bet:
+				start_new_round()
+			else:
+				_reset_game_to_idle()
+
+		"hit":
+			is_processing_turn = true
+			_reset_card_highlights()
+			_play_anim()
+			_deal_card_to_active_hand(false)
+
+			var active_hand = player_hands[current_hand_index]
+			var current_score = calculate_score(active_hand)
+			if current_score > 21:
+				_disable_gameplay_buttons()
+				await get_tree().create_timer(deal_delay).timeout
+				if is_boss_round:
+					boss_balance += player_bets[current_hand_index]
+					await _check_boss_face()
+				if boss_defeated:
+					return
+
+				if current_hand_index < player_hands.size() - 1:
+					current_hand_index += 1
+					is_processing_turn = false
+					_enable_gameplay_buttons()
+				else:
+					var all_busted = true
+					for h in player_hands:
+						if calculate_score(h) <= 21:
+							all_busted = false
+							break
+					if all_busted:
+						reveal_dealer_card()
+						_end_round()
+					else:
+						_run_dealer_ai()
+			elif current_score == 21:
+				_disable_gameplay_buttons()
+				await get_tree().create_timer(deal_delay).timeout
+				if current_hand_index < player_hands.size() - 1:
+					current_hand_index += 1
+					is_processing_turn = false
+					_enable_gameplay_buttons()
+				else:
+					_run_dealer_ai()
+			else:
+				is_processing_turn = false
+				_enable_gameplay_buttons()
+
+		"stand":
+			_reset_card_highlights()
+			if current_hand_index < player_hands.size() - 1:
+				current_hand_index += 1
+				_enable_gameplay_buttons()
+			else:
+				_run_dealer_ai()
+
+		"double":
+			var active_bet = player_bets[current_hand_index] if current_hand_index < player_bets.size() else current_bet
+			var active_hand = player_hands[current_hand_index]
+			if balance >= active_bet and active_hand.size() == 2:
+				is_processing_turn = true
+				_reset_card_highlights()
+				_disable_gameplay_buttons()
+
+				balance -= active_bet
+				player_bets[current_hand_index] *= 2
+
+				_update_money_display()
+				_play_anim()
+				_deal_card_to_active_hand(false)
+				await get_tree().create_timer(deal_delay).timeout
+				if boss_defeated:
+					return
+
+				if current_hand_index < player_hands.size() - 1:
+					current_hand_index += 1
+					is_processing_turn = false
+					_enable_gameplay_buttons()
+				elif calculate_score(player_hands[current_hand_index]) <= 21:
+					_run_dealer_ai()
+				else:
+					if is_boss_round:
+						boss_balance += player_bets[current_hand_index]
+						await _check_boss_face()
+					if boss_defeated:
+						return
+					var all_busted = true
+					for h in player_hands:
+						if calculate_score(h) <= 21:
+							all_busted = false
+							break
+					if all_busted:
+						reveal_dealer_card()
+						_end_round()
+					else:
+						_run_dealer_ai()
+
+		"split":
+			var active_hand = player_hands[current_hand_index]
+			var active_bet = player_bets[current_hand_index] if current_hand_index < player_bets.size() else current_bet
+			if player_hands.size() < 4 and active_hand.size() == 2 and balance >= active_bet:
+				if active_hand[0]["value"] == active_hand[1]["value"]:
+					is_processing_turn = true
+					_reset_card_highlights()
+					_disable_gameplay_buttons()
+
+					balance -= active_bet
+					var split_card = active_hand.pop_back()
+					var new_hand = [split_card]
+					player_hands.insert(current_hand_index + 1, new_hand)
+					player_bets.insert(current_hand_index + 1, active_bet)
+
+					if not draw_pile.is_empty():
+						active_hand.append(draw_pile.pop_back())
+					if not draw_pile.is_empty():
+						new_hand.append(draw_pile.pop_back())
+
+					_refresh_all_player_hands_ui()
+					_update_money_display()
+					is_processing_turn = false
+					_enable_gameplay_buttons()
+
+		"fold":
+			is_processing_turn = true
+			_reset_card_highlights()
+			_disable_gameplay_buttons()
+			reveal_dealer_card()
+
+			var refund = int(current_bet * 0.5)
+			var boss_gain = current_bet - refund
+			balance += refund
+			if is_boss_round:
+				boss_balance += boss_gain
+				await _check_boss_face()
+			if boss_defeated:
+				return
+
+			_apply_loss_reduction()
+			_end_round()
+
+		"quit":
+			if current_bet > 0 and betting_phase:
+				balance += current_bet
+				current_bet = 0
+			elif current_bet > 0 and not player_hands[0].is_empty():
+				_apply_loss_reduction()
+				current_bet = 0
+			_update_money_display()
+			if quit_scene_path != "" and ResourceLoader.exists(quit_scene_path):
+				get_tree().change_scene_to_file(quit_scene_path)
+
+
+# ============================================================
+# HELPER UTILITIES
+# ============================================================
+
+func _find_relative_node(node_name: String) -> Node:
+	if has_node(node_name):
+		return get_node(node_name)
+
+	if "/" in node_name:
+		var parts = node_name.split("/")
+		var base_node = _find_relative_node(parts[0])
+		if base_node:
+			var current = base_node
+			for i in range(1, parts.size()):
+				if current.has_node(parts[i]):
+					current = current.get_node(parts[i])
+				else:
+					return null
+			return current
+
+	var target = find_child(node_name, true, false)
+	if target and is_instance_valid(target):
+		return target
+
+	var curr := get_parent()
+	while curr:
+		target = curr.find_child(node_name, true, false)
+		if target and is_instance_valid(target):
+			return target
+		curr = curr.get_parent()
+
+	if get_tree().current_scene:
+		target = get_tree().current_scene.find_child(node_name, true, false)
+		if target and is_instance_valid(target):
+			return target
+
+	return null
+
+
+func _get_swap_button() -> Button:
+	for n in ["swapcard", "CardSwap", "swap", "Card Swap"]:
+		var b = _find_relative_node(n)
+		if b is Button:
+			return b
+	return null
+
+
+func _get_peek_button() -> Button:
+	for n in ["seecard", "SeeCard", "See card", "peek", "PeekCard", "Peek"]:
+		var b = _find_relative_node(n)
+		if b is Button:
+			return b
+	return null
+
+
+func _get_cardcounter_label() -> Label:
+	for n in ["cardcounter", "CardCounter", "card_counter", "Card Count Label"]:
+		var l = _find_relative_node(n)
+		if l is Label:
+			return l
+	return null
+
+
+func _get_deckcounter_label() -> Label:
+	for n in ["deckcounter", "DeckCounter", "deck_counter", "Deck Count Label"]:
+		var l = _find_relative_node(n)
+		if l is Label:
+			return l
+	return null
+
+
+func _get_table_limit_label() -> Label:
+	for n in ["TableMinMax", "tableminmax", "Table_Min_Max", "MinMaxLabel"]:
+		var l = _find_relative_node(n)
+		if l is Label:
+			return l
+	return null
+
+
+func _on_different_pressed() -> void:
+	if testing_scene_path != "" and ResourceLoader.exists(testing_scene_path):
+		get_tree().change_scene_to_file(testing_scene_path)
