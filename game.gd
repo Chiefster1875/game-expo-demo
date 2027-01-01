@@ -1,6 +1,5 @@
 extends Control
 
-# Explicit Exports for Inspector Assignment
 @export var start_button: Button
 @export var vbox2: Control
 @export var hud_panel: Control
@@ -10,9 +9,11 @@ extends Control
 @export var boss_face2_texture: Texture2D
 @export var card_back: Texture2D = preload("res://Cards/back_dark.png")
 @export var anim_player: AnimationPlayer
+@export var breathing_player: AnimationPlayer
+@export var breathing_anim_name: String = "Breathing"
+@export var boss_anim_name: String = "Bossio"
 @export var deal_delay: float = 0.4
 
-# HUD Labels (drag from the Scene tree in the Inspector, or leave blank for auto-resolve)
 @export var table_limit_label: Label
 @export var player_total_label: Label
 @export var dealer_total_label: Label
@@ -21,21 +22,17 @@ extends Control
 @export var bet_label: Label
 @export var balance_label: Label
 
-# Button Wrapping
 @export var button_wrap_min_chars: int = 9
 
-# Table Mode & Tier Limits (Local)
 @export var mode_selection: int = 2 # 0 = Normal, 1 = High Roller, 2 = Boss
 @export var min_bet: int = 100
 @export var max_bet: int = 1000
 
-# Boss Balance & Face Thresholds (Local)
 @export var boss_starting_balance: int = 10000
 @export var boss_face1_threshold: int = 6666
 @export var boss_face2_threshold: int = 3333
 @export var always_show_boss_balance: bool = true
 
-# Local Economy & Consumables (replaces Global)
 @export var starting_balance: int = 10000
 @export var starting_reroll_charges: int = 3
 @export var starting_peek_charges: int = 3
@@ -46,11 +43,51 @@ extends Control
 @export var quit_scene_path: String = ""
 @export var testing_scene_path: String = ""
 
+@export var card_bend_amount: float = 0.14
+@export var card_edge_darken: float = 0.22
+@export var peek_curl_amount: float = 0.45
+
+const CARD_SIZE := Vector2(90, 130)
+const CARD_GAP: int = 18
+const CARD_STEP: int = 108 # 90px card + 18px gap for tapered edges
+
 const SUITS = ["clubs", "diamonds", "hearts", "spades"]
 const RANKS = ["2", "3", "4", "5", "6", "7", "8", "9", "10", "J", "Q", "K", "A"]
 const RESHUFFLE_THRESHOLD: int = 12
 
-# Rebuilt HUD specification table (single source of truth)
+const CARD_MESH_BEND_SHADER := """
+shader_type canvas_item;
+
+uniform sampler2D card_tex : source_color;
+uniform vec4 tint : source_color = vec4(1.0);
+uniform float bend : hint_range(-0.4, 0.4) = 0.14;
+uniform float curl : hint_range(0.0, 1.0) = 0.0;
+uniform float edge_darken : hint_range(0.0, 0.7) = 0.22;
+uniform float taper = 1.5; // subtle table perspective without heavy skew
+
+varying vec2 card_uv;
+
+void vertex() {
+	card_uv = UV;
+	float nx = UV.x * 2.0 - 1.0;
+
+	VERTEX.x += nx * (UV.y * 2.0 - 1.0) * taper;
+	VERTEX.y -= (1.0 - nx * nx) * bend * 28.0;
+
+	float lift = smoothstep(0.25, 1.0, UV.x) * smoothstep(0.25, 1.0, UV.y) * curl;
+	VERTEX.y -= lift * 28.0;
+	VERTEX.x += lift * 12.0;
+}
+
+void fragment() {
+	vec4 tex = texture(card_tex, card_uv);
+	float nx = card_uv.x * 2.0 - 1.0;
+	float shade = 1.0 - edge_darken * (nx * nx);
+	tex.rgb *= shade;
+	COLOR = tex * tint;
+}
+"""
+
 const HUD_SPECS := {
 	"balance": {
 		"export_prop": "balance_label",
@@ -82,44 +119,41 @@ const HUD_SPECS := {
 	},
 }
 
-var _hud_labels: Dictionary = {} # slot_key -> Label
-var _hud_warned: Dictionary = {} # slot_key -> bool
+var _hud_labels: Dictionary = {}
+var _hud_warned: Dictionary = {}
+var _card_mesh: ArrayMesh = null
+var _card_mesh_shader: Shader = null
 
 var draw_pile: Array[Dictionary] = []
 var discard_pile: Array[Dictionary] = []
 
-# Multi-Hand Split Tracking
 var player_hands: Array = [[]]
 var player_bets: Array[int] = []
 var current_hand_index: int = 0
 var player_hand_node_list: Array[Control] = []
 
 var dealer_hand: Array[Dictionary] = []
-var dealer_hidden_card_rect: TextureRect = null
+var dealer_hidden_card_node: Control = null
 
 var is_awaiting_card_select: bool = false
 var is_processing_turn: bool = false
 var running_count: int = 0
 
-# Local Consumables & Cooldowns
 var balance: int = 10000
 var reroll_charges: int = 3
 var peek_charges: int = 3
 var swap_cooldown: int = 0
 var peek_cooldown: int = 0
 
-# Active Round Mode Flags
 var is_boss_round: bool = false
 var is_high_roller_round: bool = false
 
-# Boss Economy & Mask States
 var boss_balance: int = 10000
 var boss_cumulative_won: int = 0
 var boss_face_stage: int = 0
 var boss_defeated: bool = false
 var _boss_initial_mask_node: Node = null
 
-# Cached Node References
 var hud_panel_node: Control = null
 var player_hand_node: Control = null
 var dealer_hand_node: Control = null
@@ -200,12 +234,10 @@ func _ready() -> void:
 
 	if not anim_player:
 		anim_player = _find_relative_node("AnimationPlayer") as AnimationPlayer
+	if not breathing_player:
+		breathing_player = _find_relative_node("AnimationPlayer2") as AnimationPlayer
 
 	_setup_button_constraints()
-
-	await get_tree().process_frame
-	_rebuild_hud_registry()
-	_apply_hud_layout_and_style()
 
 	var s_btn: Button = _get_start_button()
 	if s_btn:
@@ -239,15 +271,136 @@ func _ready() -> void:
 	_wrap_all_known_buttons()
 	_reset_deck()
 	_reset_game_to_idle()
-
-	await get_tree().process_frame
-	_layout_hud_row_once()
-	_debug_labels()
+	_start_background_breathing()
 
 
-# ============================================================
-# REBUILT HUD LABEL SYSTEM
-# ============================================================
+func _resolve_breathing_anim_name() -> String:
+	if not breathing_player or not is_instance_valid(breathing_player):
+		return ""
+	if breathing_player.has_animation(breathing_anim_name):
+		return breathing_anim_name
+	for anim_name in breathing_player.get_animation_list():
+		var name_str := String(anim_name)
+		if name_str == breathing_anim_name or name_str.ends_with("/" + breathing_anim_name):
+			return name_str
+	return ""
+
+
+func _start_background_breathing() -> void:
+	if not breathing_player or not is_instance_valid(breathing_player):
+		breathing_player = _find_relative_node("AnimationPlayer2") as AnimationPlayer
+	if not breathing_player or not is_instance_valid(breathing_player):
+		return
+
+	var resolved_name := _resolve_breathing_anim_name()
+	if resolved_name == "":
+		return
+
+	var anim := breathing_player.get_animation(resolved_name)
+	if anim:
+		anim.loop_mode = Animation.LOOP_LINEAR
+
+	if not breathing_player.is_playing() or breathing_player.current_animation != resolved_name:
+		breathing_player.play(resolved_name)
+
+
+func _get_card_mesh(size := CARD_SIZE, cols := 12, rows := 16) -> ArrayMesh:
+	if _card_mesh != null:
+		return _card_mesh
+
+	var st := SurfaceTool.new()
+	st.begin(Mesh.PRIMITIVE_TRIANGLES)
+
+	var half := size * 0.5
+	for y in range(rows):
+		for x in range(cols):
+			var u0 := float(x) / float(cols)
+			var u1 := float(x + 1) / float(cols)
+			var v0 := float(y) / float(rows)
+			var v1 := float(y + 1) / float(rows)
+
+			var p00 := Vector3(u0 * size.x - half.x, v0 * size.y - half.y, 0.0)
+			var p10 := Vector3(u1 * size.x - half.x, v0 * size.y - half.y, 0.0)
+			var p11 := Vector3(u1 * size.x - half.x, v1 * size.y - half.y, 0.0)
+			var p01 := Vector3(u0 * size.x - half.x, v1 * size.y - half.y, 0.0)
+
+			st.set_uv(Vector2(u0, v0)); st.add_vertex(p00)
+			st.set_uv(Vector2(u1, v0)); st.add_vertex(p10)
+			st.set_uv(Vector2(u1, v1)); st.add_vertex(p11)
+
+			st.set_uv(Vector2(u0, v0)); st.add_vertex(p00)
+			st.set_uv(Vector2(u1, v1)); st.add_vertex(p11)
+			st.set_uv(Vector2(u0, v1)); st.add_vertex(p01)
+
+	_card_mesh = st.commit()
+	return _card_mesh
+
+
+func _make_card_slot(tex: Texture2D, card_index: int, is_player: bool, bend: float, curl: float) -> Control:
+	if _card_mesh_shader == null:
+		_card_mesh_shader = Shader.new()
+		_card_mesh_shader.code = CARD_MESH_BEND_SHADER
+
+	var slot := Control.new()
+	slot.custom_minimum_size = CARD_SIZE
+	slot.size_flags_vertical = Control.SIZE_SHRINK_CENTER
+	slot.size = CARD_SIZE
+	slot.clip_contents = false
+	slot.mouse_filter = Control.MOUSE_FILTER_STOP if is_player else Control.MOUSE_FILTER_IGNORE
+	slot.set_meta("card_index", card_index)
+
+	var mat := ShaderMaterial.new()
+	mat.shader = _card_mesh_shader
+	mat.set_shader_parameter("card_tex", tex)
+	mat.set_shader_parameter("tint", Color(0, 0, 0, 1) if not is_player else Color.WHITE)
+	mat.set_shader_parameter("bend", bend)
+	mat.set_shader_parameter("curl", curl)
+	mat.set_shader_parameter("edge_darken", card_edge_darken)
+	mat.set_shader_parameter("taper", 1.5)
+
+	var mesh_node := MeshInstance2D.new()
+	mesh_node.name = "CardMesh"
+	mesh_node.mesh = _get_card_mesh(CARD_SIZE)
+	mesh_node.material = mat
+	mesh_node.position = CARD_SIZE * 0.5
+	slot.add_child(mesh_node)
+	slot.set_meta("card_mat", mat)
+
+	if is_player:
+		slot.mouse_default_cursor_shape = Control.CURSOR_POINTING_HAND
+		slot.gui_input.connect(func(event: InputEvent):
+			if event is InputEventMouseButton and event.pressed and event.button_index == MOUSE_BUTTON_LEFT:
+				if is_instance_valid(slot) and is_awaiting_card_select:
+					_select_card_to_swap(int(slot.get_meta("card_index")))
+		)
+
+	return slot
+
+
+func _tween_slot_curl(slot: Control, target_curl: float, duration: float = 0.25) -> void:
+	if not slot or not is_instance_valid(slot) or not slot.has_meta("card_mat"):
+		return
+	var mat := slot.get_meta("card_mat") as ShaderMaterial
+	if not mat:
+		return
+	var tween := create_tween()
+	tween.tween_method(
+		func(v: float):
+			if is_instance_valid(mat):
+				mat.set_shader_parameter("curl", v),
+		float(mat.get_shader_parameter("curl")),
+		target_curl,
+		duration
+	).set_trans(Tween.TRANS_QUAD).set_ease(Tween.EASE_OUT)
+
+
+func _set_slot_tint(slot: Control, tint_color: Color) -> void:
+	if not slot or not is_instance_valid(slot) or not slot.has_meta("card_mat"):
+		return
+	var mat := slot.get_meta("card_mat") as ShaderMaterial
+	if mat:
+		mat.set_shader_parameter("tint", tint_color)
+
 
 func _rebuild_hud_registry() -> void:
 	hud_panel_node = _find_hud_panel()
@@ -306,84 +459,6 @@ func _set_hud_text(slot: String, text: String, should_show: bool = true) -> void
 		lbl.text = text
 
 
-func _unhide_ancestors_to_dealer(lbl: Control) -> void:
-	var dealer_node: Node = _find_relative_node("Dealer")
-	var curr: Node = lbl.get_parent()
-	while curr:
-		if curr is Control:
-			var ctrl := curr as Control
-			ctrl.clip_contents = false
-			if ctrl.modulate.a < 0.05:
-				ctrl.modulate.a = 1.0
-			if ctrl.self_modulate.a < 0.05:
-				ctrl.self_modulate.a = 1.0
-		if curr == dealer_node:
-			break
-		curr = curr.get_parent()
-
-
-func _apply_hud_layout_and_style() -> void:
-	var dealer_node := _find_relative_node("Dealer") as Control
-	if dealer_node:
-		dealer_node.clip_contents = false
-
-	if hud_panel_node and is_instance_valid(hud_panel_node):
-		hud_panel_node.visible = true
-		hud_panel_node.clip_contents = false
-		hud_panel_node.modulate.a = 1.0
-		hud_panel_node.self_modulate.a = 1.0
-
-	for slot in HUD_SPECS.keys():
-		var lbl := _hud_label(slot)
-		if not lbl:
-			continue
-		var want_vis := true
-		if slot == "card_counter":
-			want_vis = show_card_counter
-		elif slot == "deck_counter":
-			want_vis = show_deck_counter
-		lbl.visible = want_vis
-		lbl.clip_text = false
-		lbl.modulate = Color(1, 1, 1, 1)
-		lbl.self_modulate = Color(1, 1, 1, 1)
-		lbl.z_index = 100
-		lbl.add_theme_color_override("font_color", Color.WHITE)
-		if lbl.label_settings:
-			lbl.label_settings.font_color = Color.WHITE
-		_unhide_ancestors_to_dealer(lbl)
-
-
-func _layout_hud_row_once() -> void:
-	var order := ["player_total", "dealer_total", "table_limits", "card_counter", "deck_counter", "bet", "balance"]
-	var gap := 16.0
-	var cursor_x := -1.0
-	var max_right := get_viewport_rect().size.x - 16.0
-
-	for slot in order:
-		var lbl := _hud_label(slot)
-		if not lbl or not lbl.visible:
-			continue
-		var min_w := lbl.get_combined_minimum_size().x
-		if lbl.size.x < min_w:
-			lbl.size.x = min_w
-		if cursor_x < 0.0:
-			cursor_x = lbl.position.x + lbl.size.x + gap
-			continue
-		if lbl.position.x < cursor_x and (cursor_x + lbl.size.x) <= max_right:
-			lbl.position.x = cursor_x
-		cursor_x = lbl.position.x + lbl.size.x + gap
-
-
-func _debug_labels() -> void:
-	for slot in HUD_SPECS.keys():
-		var lbl := _hud_label(slot)
-		if not lbl:
-			print(slot, ": NOT FOUND")
-			continue
-		print(slot, " | path=", lbl.get_path(), " | text='", lbl.text, "' | visible=", lbl.is_visible_in_tree(), " | rect=", lbl.get_global_rect())
-	print("screen size: ", get_viewport_rect().size)
-
-
 func _find_hud_panel() -> Control:
 	if hud_panel and is_instance_valid(hud_panel):
 		return hud_panel
@@ -409,6 +484,16 @@ func _setup_button_constraints() -> void:
 	for node in player_hand_node_list:
 		if node and is_instance_valid(node):
 			node.mouse_filter = Control.MOUSE_FILTER_PASS
+			node.clip_contents = false
+			if node is BoxContainer:
+				(node as BoxContainer).vertical = false
+				node.add_theme_constant_override("separation", CARD_GAP)
+
+	if dealer_hand_node and is_instance_valid(dealer_hand_node):
+		dealer_hand_node.clip_contents = false
+		if dealer_hand_node is BoxContainer:
+			(dealer_hand_node as BoxContainer).vertical = false
+			dealer_hand_node.add_theme_constant_override("separation", CARD_GAP)
 
 	var v2: Control = _get_vbox2()
 	if v2:
@@ -553,10 +638,6 @@ func _process(_delta: float) -> void:
 	_update_boss_ui()
 	_update_money_display()
 
-
-# ============================================================
-# UI Updates & Boss Management
-# ============================================================
 
 func _resolve_boss_balance_label() -> Label:
 	if boss_balance_label and is_instance_valid(boss_balance_label):
@@ -709,7 +790,10 @@ func _update_score_labels() -> void:
 
 	var dealer_text := "Dealer: 0"
 	if not dealer_hand.is_empty():
-		var is_hidden: bool = dealer_hidden_card_rect != null and dealer_hidden_card_rect.texture == card_back
+		var is_hidden := false
+		if dealer_hidden_card_node and is_instance_valid(dealer_hidden_card_node) and dealer_hidden_card_node.has_meta("card_mat"):
+			var mat := dealer_hidden_card_node.get_meta("card_mat") as ShaderMaterial
+			is_hidden = mat != null and mat.get_shader_parameter("card_tex") == card_back
 		if is_hidden:
 			var visible_cards: Array[Dictionary] = dealer_hand.slice(1)
 			dealer_text = "Dealer: " + str(calculate_score(visible_cards))
@@ -787,16 +871,8 @@ func _update_counter_ui() -> void:
 
 
 func _update_table_limit_label() -> void:
-	var limit_label := _hud_label("table_limits")
-	if limit_label:
-		limit_label.visible = true
-		limit_label.clip_text = false
-		limit_label.text = "%d - %d" % [min_bet, max_bet]
+	_set_hud_text("table_limits", "$%d - $%d" % [min_bet, max_bet], true)
 
-
-# ============================================================
-# Consumable Actions
-# ============================================================
 
 func _on_swapcard_pressed() -> void:
 	if is_processing_turn or betting_phase or boss_defeated:
@@ -810,7 +886,8 @@ func _on_swapcard_pressed() -> void:
 			if current_container:
 				for child in current_container.get_children():
 					if child is Control:
-						child.modulate = Color(1.3, 1.3, 0.7)
+						_set_slot_tint(child, Color(1.3, 1.3, 0.7))
+						_tween_slot_curl(child, 0.22, 0.15)
 		else:
 			_reset_card_highlights()
 
@@ -898,12 +975,13 @@ func _on_seecard_pressed() -> void:
 	if peek_cooldown <= 0 and peek_charges > 0:
 		peek_charges -= 1
 		peek_cooldown = 3
+		if dealer_hidden_card_node and is_instance_valid(dealer_hidden_card_node):
+			_tween_slot_curl(dealer_hidden_card_node, peek_curl_amount, 0.25)
+			await get_tree().create_timer(0.25).timeout
 		reveal_dealer_card()
+		if dealer_hidden_card_node and is_instance_valid(dealer_hidden_card_node):
+			_tween_slot_curl(dealer_hidden_card_node, 0.0, 0.25)
 
-
-# ============================================================
-# Gameplay Logic
-# ============================================================
 
 func _calculate_win_payout(base_win_amount: int) -> int:
 	return base_win_amount + int(base_win_amount * win_bonus_ratio)
@@ -925,10 +1003,11 @@ func _reset_card_highlights() -> void:
 	is_awaiting_card_select = false
 	for container in player_hand_node_list:
 		if container and is_instance_valid(container):
+			container.modulate = Color.WHITE
 			for child in container.get_children():
 				if child is Control:
-					child.modulate = Color.WHITE
-					child.position.y = 0
+					_set_slot_tint(child, Color.WHITE)
+					_tween_slot_curl(child, 0.0, 0.15)
 
 
 func _show_vbox2_gameplay_buttons() -> void:
@@ -1039,28 +1118,15 @@ func _reset_game_to_idle() -> void:
 
 
 func _update_money_display() -> void:
-	var balance_label_node := _hud_label("balance")
-	if balance_label_node:
-		balance_label_node.visible = true
-		balance_label_node.clip_text = false
-		balance_label_node.text = "Balance: " + str(balance)
+	_set_hud_text("balance", "Balance: $" + str(balance), true)
 
 	var total_displayed_bet: int = current_bet
 	if not player_bets.is_empty():
 		total_displayed_bet = 0
 		for b in player_bets:
 			total_displayed_bet += b
+	_set_hud_text("bet", "Current Bet: $" + str(total_displayed_bet), true)
 
-	var bet_label_node := _hud_label("bet")
-	if bet_label_node:
-		bet_label_node.visible = true
-		bet_label_node.clip_text = false
-		bet_label_node.text = "Current Bet: " + str(total_displayed_bet)
-
-
-# ============================================================
-# BETTING LOGIC & QUICK BET BUTTONS
-# ============================================================
 
 func _on_place_bet_pressed() -> void:
 	if is_processing_turn or not betting_phase_active() or boss_defeated:
@@ -1165,10 +1231,6 @@ func _clear_bet() -> void:
 	_refresh_start_button_state()
 
 
-# ============================================================
-# BETTING BUTTON VISUAL STATE
-# ============================================================
-
 func _update_betting_button_ui() -> void:
 	var min_btn: BaseButton = _find_relative_node("min bet") as BaseButton
 	var half_btn: BaseButton = _find_relative_node("half bet") as BaseButton
@@ -1223,12 +1285,13 @@ func _clear_table() -> void:
 	player_bets = [current_bet]
 	current_hand_index = 0
 	dealer_hand.clear()
-	dealer_hidden_card_rect = null
+	dealer_hidden_card_node = null
 	is_awaiting_card_select = false
 
 	for container in player_hand_node_list:
 		if container and is_instance_valid(container):
 			container.show()
+			container.modulate = Color.WHITE
 			for child in container.get_children():
 				child.queue_free()
 
@@ -1250,21 +1313,21 @@ func _refresh_all_player_hands_ui() -> void:
 
 		if i < player_hands.size() and not player_hands[i].is_empty():
 			container.show()
-			for card in player_hands[i]:
-				var rect := TextureRect.new()
-				rect.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
-				rect.custom_minimum_size = Vector2(80, 120)
-				rect.texture = card["texture"]
-				rect.mouse_filter = Control.MOUSE_FILTER_STOP
-				rect.mouse_default_cursor_shape = Control.CURSOR_POINTING_HAND
+			container.clip_contents = false
+			if container is BoxContainer:
+				(container as BoxContainer).vertical = false
+				container.add_theme_constant_override("separation", CARD_GAP)
 
-				rect.gui_input.connect(func(event: InputEvent):
-					if event is InputEventMouseButton and event.pressed and event.button_index == MOUSE_BUTTON_LEFT:
-						if is_instance_valid(rect) and is_awaiting_card_select:
-							_select_card_to_swap(rect.get_index())
-				)
+			var hand: Array = player_hands[i]
+			var is_active_hand: bool = (i == current_hand_index and not betting_phase)
+			container.modulate = Color(1.15, 1.12, 0.95, 1.0) if (is_active_hand and player_hands.size() > 1) else Color.WHITE
 
-				rect.modulate = Color(1, 1, 1, 1)
+			for card_idx in range(hand.size()):
+				var card: Dictionary = hand[card_idx]
+				var rect := _make_card_slot(card["texture"], card_idx, true, card_bend_amount, 0.0)
+				rect.custom_minimum_size = CARD_SIZE
+				rect.size_flags_vertical = Control.SIZE_SHRINK_CENTER
+				rect.z_index = card_idx + 1
 				container.add_child(rect)
 		else:
 			container.hide()
@@ -1295,35 +1358,44 @@ func _deal_dealer_card(is_hidden: bool = false) -> void:
 		_update_running_count(card["value"])
 
 	if dealer_hand_node and is_instance_valid(dealer_hand_node):
-		var rect := TextureRect.new()
-		rect.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
-		rect.custom_minimum_size = Vector2(80, 120)
+		if dealer_hand_node is BoxContainer:
+			(dealer_hand_node as BoxContainer).vertical = false
+			dealer_hand_node.add_theme_constant_override("separation", CARD_GAP)
 
-		var current_card_back: Texture2D = card_back if card_back else preload("res://Cards/back_dark.png")
-		rect.texture = current_card_back if is_hidden else card["texture"]
-
+		var tex: Texture2D = (card_back if card_back else preload("res://Cards/back_dark.png")) if is_hidden else card["texture"]
+		var slot := _make_card_slot(tex, dealer_hand.size() - 1, false, card_bend_amount * 0.5, 0.15 if is_hidden else 0.0)
 		if is_hidden:
-			dealer_hidden_card_rect = rect
+			dealer_hidden_card_node = slot
+		dealer_hand_node.add_child(slot)
 
-		rect.modulate = Color(0, 0, 0, 1)
-		dealer_hand_node.add_child(rect)
-
-		var tween: Tween = create_tween()
-		tween.tween_property(rect, "modulate", Color(1, 1, 1, 1), 0.35)\
-			.set_trans(Tween.TRANS_QUAD)\
-			.set_ease(Tween.EASE_OUT)
+		var mat := slot.get_meta("card_mat") as ShaderMaterial
+		if mat:
+			var tween := create_tween()
+			tween.tween_method(
+				func(c: Color):
+					if is_instance_valid(mat):
+						mat.set_shader_parameter("tint", c),
+				Color(0, 0, 0, 1),
+				Color.WHITE,
+				0.35
+			).set_trans(Tween.TRANS_QUAD).set_ease(Tween.EASE_OUT)
 
 	_update_score_labels()
 
 
 func _play_anim() -> void:
+	_start_background_breathing()
+
 	if not anim_player:
 		anim_player = _find_relative_node("AnimationPlayer") as AnimationPlayer
 	if not anim_player:
 		return
 
 	if is_boss_round:
-		for anim_name in ["Bossio", "bossio"]:
+		if anim_player == breathing_player:
+			push_warning("AnimationPlayer and AnimationPlayer2 point to the same player; skipping Bossio.")
+			return
+		for anim_name in [boss_anim_name, "Bossio", "bossio"]:
 			if anim_player.has_animation(anim_name):
 				anim_player.play(anim_name)
 				return
@@ -1341,10 +1413,6 @@ func _play_anim() -> void:
 	elif anim_player.get_animation_list().size() > 0:
 		anim_player.play(anim_player.get_animation_list()[0])
 
-
-# ============================================================
-# ROUND LOGIC
-# ============================================================
 
 func start_new_round() -> void:
 	if boss_defeated:
@@ -1412,17 +1480,22 @@ func start_new_round() -> void:
 
 
 func reveal_dealer_card() -> void:
-	if dealer_hidden_card_rect and not dealer_hand.is_empty():
-		if dealer_hidden_card_rect.texture == card_back:
+	if dealer_hidden_card_node and is_instance_valid(dealer_hidden_card_node) and not dealer_hand.is_empty():
+		var mat := dealer_hidden_card_node.get_meta("card_mat") as ShaderMaterial
+		if mat and mat.get_shader_parameter("card_tex") == card_back:
 			_update_running_count(dealer_hand[0]["value"])
+			mat.set_shader_parameter("card_tex", dealer_hand[0]["texture"])
+			mat.set_shader_parameter("tint", Color(0, 0, 0, 1))
 
-		dealer_hidden_card_rect.modulate = Color(0, 0, 0, 1)
-		dealer_hidden_card_rect.texture = dealer_hand[0]["texture"]
-
-		var tween: Tween = create_tween()
-		tween.tween_property(dealer_hidden_card_rect, "modulate", Color(1, 1, 1, 1), 0.3)\
-			.set_trans(Tween.TRANS_QUAD)\
-			.set_ease(Tween.EASE_OUT)
+			var tween := create_tween()
+			tween.tween_method(
+				func(c: Color):
+					if is_instance_valid(mat):
+						mat.set_shader_parameter("tint", c),
+				Color(0, 0, 0, 1),
+				Color.WHITE,
+				0.3
+			).set_trans(Tween.TRANS_QUAD).set_ease(Tween.EASE_OUT)
 
 		_update_score_labels()
 
@@ -1506,10 +1579,6 @@ func _end_round() -> void:
 	_reset_card_highlights()
 	_reset_game_to_idle()
 
-
-# ============================================================
-# ACTIONS
-# ============================================================
 
 func _on_action_pressed(action: String) -> void:
 	if boss_defeated:
@@ -1672,10 +1741,6 @@ func _on_action_pressed(action: String) -> void:
 			if quit_scene_path != "" and ResourceLoader.exists(quit_scene_path):
 				get_tree().change_scene_to_file(quit_scene_path)
 
-
-# ============================================================
-# HELPER UTILITIES
-# ============================================================
 
 func _find_relative_node(node_name: String) -> Node:
 	if has_node(node_name):

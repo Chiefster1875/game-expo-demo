@@ -11,7 +11,7 @@ config_version=5
 [application]
 
 config/name="Game expo demo"
-run/main_scene="uid://bjecmvj5dxa86"
+run/main_scene="uid://ddskgtyd44neb"
 config/features=PackedStringArray("4.8", "Forward Plus")
 
 [display]
